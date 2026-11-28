@@ -69,15 +69,16 @@ describe("positionFromCoords", () => {
 
 describe("describePosition inside the festival area", () => {
   it("names the nearest zone and gives the distance in miles", () => {
-    // About 0.17 miles south of Montagoe, clear of the Magnificent Greens fields.
-    const here = { lng: 4.3968, lat: 51.0897, accuracyMiles: null };
+    // On the De Schorre side of the DreamVille gate, about 150 m from the
+    // Rainbow Walkway that leads back into the campsite.
+    const here = { lng: 4.3912, lat: 51.0922, accuracyMiles: null };
     const outcome = describePosition(here, ALL_VENUE_MAP, VENUE_BOUNDS);
     expect(outcome.kind).toBe("inside");
     if (outcome.kind !== "inside") return;
 
-    expect(outcome.nearest.node.id).toBe("dv-montagoe");
+    expect(outcome.nearest.node.id).toBe("dv-rainbow-walkway");
     expect(outcome.position).toEqual([here.lng, here.lat]);
-    expect(outcome.message).toMatch(/Montagoe/);
+    expect(outcome.message).toMatch(/Rainbow/);
     expect(outcome.message).toMatch(/\bmiles?\b/);
   });
 
@@ -103,7 +104,7 @@ describe("describePosition inside the festival area", () => {
   it("finds the nearest zone on the other venue when the reader is there", () => {
     // Standing inside the Freedom hall itself: the nearest zone is that stage.
     const outcome = describePosition(
-      { lng: 4.37785, lat: 51.09095, accuracyMiles: null },
+      { lng: 4.3785, lat: 51.0885, accuracyMiles: null },
       ALL_VENUE_MAP,
       VENUE_BOUNDS,
     );
@@ -114,9 +115,9 @@ describe("describePosition inside the festival area", () => {
   });
 
   it("reports a short straight-line distance from a point a few hundred feet off a zone", () => {
-    // About 0.17 miles south of Montagoe, which is nearer than any other zone.
+    // About 0.13 miles north of Montagoe, nearer that camp than anything else.
     const outcome = describePosition(
-      { lng: 4.3968, lat: 51.0897, accuracyMiles: null },
+      { lng: 4.3895, lat: 51.0955, accuracyMiles: null },
       ALL_VENUE_MAP,
       VENUE_BOUNDS,
     );

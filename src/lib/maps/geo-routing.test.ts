@@ -571,6 +571,133 @@ describe("ground overlays", () => {
     }
   });
 
+  /*
+    The overlay outlines are traced from OpenStreetMap, so they are the one part
+    of this data set with an independent source to check against. These four
+    checks encode what that survey says: only the floating stage stands on water,
+    the Mainstage is inside its bowl, the Main Entrance is on the gate the
+    festival publishes, and the ponds are the real ones rather than a single
+    invented lake.
+  */
+  it("drops no land-based stage, gate, locker or first-aid post into a pond", () => {
+    const waterFeatures = DE_SCHORRE_MAP.overlays.features.filter(
+      (feature) => feature.properties.kind === "water",
+    );
+    const waterRings = waterFeatures.flatMap((feature) => {
+      const { geometry } = feature;
+      if (geometry.type === "MultiPolygon") {
+        return geometry.coordinates.flatMap((polygon) =>
+          polygon.map((ring) => ring as readonly GeoJsonPosition[]),
+        );
+      }
+      if (geometry.type === "Polygon") {
+        return geometry.coordinates.map((ring) => ring as readonly GeoJsonPosition[]);
+      }
+      return [];
+    });
+    expect(waterRings.length).toBeGreaterThan(1);
+
+    // The only pins allowed to sit on water are the stages actually built there.
+    const floating = new Set(["ds-crystal-garden"]);
+
+    for (const node of DE_SCHORRE_MAP.nodes) {
+      if (floating.has(node.id)) continue;
+      const onWater = waterRings.some((ring) => pointInRing([node.lng, node.lat], ring));
+      expect(onWater, `${node.id} (${node.name}) is inside a lake polygon`).toBe(false);
+    }
+
+    // The exemption has to be doing work, or the set above is silently wrong.
+    const crystal = nodeById(DE_SCHORRE_MAP, "ds-crystal-garden");
+    expect(crystal).not.toBeNull();
+    expect(
+      waterRings.some((ring) => pointInRing([(crystal as GeoMapNode).lng, (crystal as GeoMapNode).lat], ring)),
+      "Crystal Garden should float on the central pit",
+    ).toBe(true);
+  });
+
+  it("keeps the Mainstage inside the amphitheatre bowl it is built into", () => {
+    const bowl = DE_SCHORRE_MAP.overlays.features.find(
+      (feature) => feature.properties.kind === "stage-bowl",
+    );
+    expect(bowl).toBeDefined();
+    const mainstage = nodeById(DE_SCHORRE_MAP, "ds-mainstage") as GeoMapNode;
+    expect(bowl?.geometry.type).toBe("Polygon");
+    if (bowl?.geometry.type !== "Polygon") return;
+
+    const [outer] = bowl.geometry.coordinates;
+    expect(outer).toBeDefined();
+    expect(pointInRing([mainstage.lng, mainstage.lat], outer as readonly GeoJsonPosition[])).toBe(true);
+  });
+
+  it("keeps the four anchor pins on the survey points they were checked against", () => {
+    /*
+      Each of these was measured against OpenStreetMap and, for the two gates,
+      against the festival's own published entrance code. The tolerances are
+      tight on purpose: if a future edit nudges Main Entrance along the road or
+      Mainstage out of the bowl, that is a real regression and should fail here
+      rather than on the map.
+    */
+    const anchors: readonly (readonly [string, number, number, number])[] = [
+      // id, lng, lat, tolerance in degrees
+      ["ds-mainstage", 4.3855, 51.09165, 0.0005],
+      ["ds-main-entrance", 4.37628, 51.08959, 0.0005],
+      ["ds-dreamville-gate", 4.38744, 51.09258, 0.0005],
+      ["dv-main-entrance", 4.39435, 51.09055, 0.0005],
+    ];
+
+    for (const [id, lng, lat, tolerance] of anchors) {
+      const node = nodeById(ALL_VENUE_MAP, id);
+      expect(node, `${id} is missing`).not.toBeNull();
+      if (node === null) continue;
+      expect(Math.abs(node.lng - lng), `${id} longitude`).toBeLessThanOrEqual(tolerance);
+      expect(Math.abs(node.lat - lat), `${id} latitude`).toBeLessThanOrEqual(tolerance);
+    }
+  });
+
+  it("draws the clay pits as separate water bodies, not one invented lake", () => {
+    const lakes = DE_SCHORRE_MAP.overlays.features.find(
+      (feature) => feature.properties.kind === "water",
+    );
+    expect(lakes?.geometry.type).toBe("MultiPolygon");
+    if (lakes?.geometry.type !== "MultiPolygon") return;
+    // De Schorre has several disused pits; a single-ring polygon would mean the
+    // outline had been simplified back into a shape that does not exist on site.
+    expect(lakes.geometry.coordinates.length).toBeGreaterThanOrEqual(6);
+  });
+
+  /*
+    A pin outside the drawn ground reads as a mistake even when the underlying
+    coordinate is right, so every node has to sit inside its own venue's polygon
+    and the combined view's polygon. The De Schorre footprint is the surveyed park
+    boundary plus the entrance fields; DreamVille's is the campsite fields.
+  */
+  it("keeps every node inside the ground its venue draws", () => {
+    const outerRingOf = (map: GeoMap, kind: string): readonly GeoJsonPosition[] | null => {
+      const feature = map.overlays.features.find((candidate) => candidate.properties.kind === kind);
+      if (feature === undefined || feature.geometry.type !== "Polygon") return null;
+      const [outer] = feature.geometry.coordinates;
+      return (outer as readonly GeoJsonPosition[] | undefined) ?? null;
+    };
+
+    const deSchorreGround = outerRingOf(DE_SCHORRE_MAP, "park-footprint");
+    const dreamvilleGround = outerRingOf(DREAMVILLE_MAP, "site-boundary");
+    expect(deSchorreGround).not.toBeNull();
+    expect(dreamvilleGround).not.toBeNull();
+
+    for (const node of DE_SCHORRE_MAP.nodes) {
+      expect(
+        pointInRing([node.lng, node.lat], deSchorreGround as readonly GeoJsonPosition[]),
+        `${node.id} sits outside the De Schorre footprint`,
+      ).toBe(true);
+    }
+    for (const node of DREAMVILLE_MAP.nodes) {
+      expect(
+        pointInRing([node.lng, node.lat], dreamvilleGround as readonly GeoJsonPosition[]),
+        `${node.id} sits outside the DreamVille boundary`,
+      ).toBe(true);
+    }
+  });
+
   it("keeps each campsite node inside its own district outline", () => {
     const districtFor = new Map<string, string>([
       ["dv-montagoe", "dreamville-montagoe"],
@@ -1008,8 +1135,10 @@ describe("cross-venue routes", () => {
     expect(ids[0]).toBe("dv-montagoe");
     expect(ids[ids.length - 1]).toBe("ds-mainstage");
 
-    // A camper's whole journey is a plausible length, in miles.
-    expect(route?.totalDistanceMiles).toBeGreaterThan(0.4);
+    // A camper's whole journey is a plausible length, in miles. Montagoe sits
+    // about 400 m from the DreamVille gate, and the Mainstage a further 280 m on,
+    // so the walk lands either side of 0.4 depending on the winding factor.
+    expect(route?.totalDistanceMiles).toBeGreaterThanOrEqual(0.35);
     expect(route?.totalDistanceMiles).toBeLessThan(2.5);
   });
 

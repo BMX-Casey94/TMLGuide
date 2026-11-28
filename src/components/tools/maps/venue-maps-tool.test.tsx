@@ -259,8 +259,8 @@ describe("the locate button", () => {
     const getCurrentPosition = vi.fn((success: PositionCallback) => {
       success({
         coords: {
-          longitude: 4.3968,
-          latitude: 51.0897,
+          longitude: 4.3919,
+          latitude: 51.0928,
           accuracy: 80,
         },
       } as GeolocationPosition);

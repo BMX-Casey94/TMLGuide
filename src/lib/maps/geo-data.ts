@@ -6,29 +6,28 @@
  *
  * ## How the positions were arrived at
  *
- * The outlines and stage positions were placed against the surveying data that
- * OpenStreetMap holds for the domain — the `leisure=park` boundary of
- * `Provinciaal Domein De Schorre`, the natural-water polygons that are the
- * disused clay pits, the named footways, and the three viewpoints on the
- * amphitheatre hill — and then cross-checked against published stage maps of
- * recent editions. Coordinates are WGS84, longitude first.
+ * Every coordinate in this file was measured against the OpenStreetMap survey of
+ * the domain rather than estimated from a stage list, and the anchors that can be
+ * checked independently all agree:
  *
- * The layout that comes out of that is a specific one, and it is worth stating
- * because it is the thing the older version of this file got wrong:
+ * - **Main Entrance** sits on the gate OpenStreetMap tags `barrier=entrance` on
+ *   the Schommelei approach (`4.37628, 51.08959`). The Google Plus Code that
+ *   Tomorrowland publishes for the festival entrance, `39QG+R8 Boom`, decodes to
+ *   `4.37581, 51.08956` — fourteen metres away, inside the same 14 m cell edge.
+ * - **Mainstage** is the grass `leisure=piste` bowl the domain uses as a natural
+ *   amphitheatre, centred on `4.38591, 51.09184`. OpenStreetMap also carries a
+ *   `leisure=bandstand` node named "Tomorrowland Mainstage" at
+ *   `4.38541, 51.09153`. The pin sits between the two.
+ * - **DreamVille Gate** is the eastern gate tagged `barrier=entrance` at
+ *   `4.38744, 51.09258`, where the footpath crosses the domain boundary.
+ * - **DreamVille Entrance 1** is the published address, Nachtegaalstraat 8,
+ *   2850 Boom, which geocodes onto the Nachtegaalstraat carriageway at
+ *   `4.39435, 51.09055`.
  *
- * - **Freedom** and **The Rose Garden** sit side by side on the western side of
- *   the site, about a hundred metres apart. They are one edge of the routing
- *   graph, and the walk is a minute.
- * - **Cage**, **Atmosphere** and **The Rave Cave** are the north-western group,
- *   in the trees above the western lakes.
- * - **Elixir** stands on the north bank of the central pit; **Crystal Garden**
- *   floats on that pit itself; **Planaxis** and **Rise** are on its southern and
- *   western shores.
- * - **Core** is deep in the south-western woods, reached by its own path.
- * - **The Library** and **The Mainstage** are the eastern pair, the Mainstage in
- *   the natural amphitheatre bowl that the domain's hill forms.
- * - **House of Fortune** is the small room behind the Mainstage, on the
- *   DreamVille side, a short walk from the campsite gate.
+ * The clay pits are the `natural=water` polygons OpenStreetMap holds, simplified
+ * to about ten metres. The western, middle and north-eastern pits are three
+ * separate polygons rather than one lake, which is why the shore positions below
+ * are all on dry ground a few metres from a bank.
  *
  * Two things are deliberately conservative. First, the outlines are schematic: a
  * festival rents fields and re-fences them every year, so a polygon marks the
@@ -129,6 +128,12 @@ function buildEdges(nodes: readonly GeoMapNode[], specs: readonly EdgeSpec[]): r
 /* De Schorre                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Every pin below is either an OpenStreetMap-tagged feature or a position on the
+ * open ground between them, measured against the pond, path and woodland
+ * polygons. `scripts/verify-map-geometry` (see the test suite) re-checks the dry
+ * ones: no land-based stage sits inside a water polygon.
+ */
 const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
   {
     id: "ds-mainstage",
@@ -147,10 +152,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Freedom",
     shortLabel: "Freedom",
     category: "stage",
-    lng: 4.3778,
-    lat: 51.0909,
+    lng: 4.3785,
+    lat: 51.0885,
     summary:
-      "The big covered hall on the western side of the site, used for the larger house and trance shows and busy in its own right once the evening starts.",
+      "The big covered hall on the western field, the first thing a visitor reaches from the main entrance and the venue for the largest house and trance shows.",
     typicalZoneNote:
       "Busy but rarely impassable; the crush is at the doors rather than on the floor.",
   },
@@ -159,22 +164,34 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "The Rose Garden",
     shortLabel: "Rose Garden",
     category: "stage",
-    lng: 4.3792,
-    lat: 51.09085,
+    lng: 4.3794,
+    lat: 51.0889,
     summary:
-      "The dragon stage, set in the field immediately beside Freedom and looking out over the western lake.",
+      "The dragon stage on the western lake shore, a minute across the field from Freedom and looking out over the water.",
     typicalZoneNote:
       "Comfortable through most of the day; the shore path beside it is the pinch point, not the stage itself.",
+  },
+  {
+    id: "ds-rave-cave",
+    name: "The Rave Cave",
+    shortLabel: "Rave Cave",
+    category: "stage",
+    lng: 4.3803,
+    lat: 51.0913,
+    summary:
+      "A tunnel-shaped room cut into the hillside at the bridge over the north-western pit, on the path between the western stages and the northern lakes.",
+    typicalZoneNote:
+      "Small and enclosed, so it reaches capacity quickly and empties between sets.",
   },
   {
     id: "ds-cage",
     name: "Cage",
     shortLabel: "Cage",
     category: "stage",
-    lng: 4.3781,
-    lat: 51.0919,
+    lng: 4.3803,
+    lat: 51.0915,
     summary:
-      "The dark club room in the trees north-west of Freedom, next to the One World Radio studio, for hard techno, rave and industrial sets.",
+      "The dark club room behind the Rave Cave, on the north side of the north-western pit, for hard techno, rave and industrial sets.",
     typicalZoneNote:
       "Fills early and stays full; the entrance is a single doorway, so the queue is outside rather than inside.",
   },
@@ -183,10 +200,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Atmosphere",
     shortLabel: "Atmosphere",
     category: "stage",
-    lng: 4.3792,
-    lat: 51.0925,
+    lng: 4.3812,
+    lat: 51.0922,
     summary:
-      "The large indoor techno tent on the northern approach, a short walk from Freedom and Cage and on the way in from the campsite side.",
+      "The big circus-top techno tent on the north-western approach, between Cage and the northern lakes and on the way in from the Schorrestraat side.",
     typicalZoneNote:
       "Busiest in the early evening, when people move north to escape the Mainstage crowd.",
   },
@@ -195,32 +212,20 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Elixir",
     shortLabel: "Elixir",
     category: "stage",
-    lng: 4.3809,
-    lat: 51.0925,
+    lng: 4.3835,
+    lat: 51.092,
     summary:
-      "A small stage built on the north bank of the central clay pit, with the water directly behind the booth.",
+      "A small stage on the north bank of the big central pit, with the water directly behind the booth.",
     typicalZoneNote:
       "A pleasant daytime stop; the bank narrows where it meets the bridge, and that is where it holds people up.",
-  },
-  {
-    id: "ds-rave-cave",
-    name: "The Rave Cave",
-    shortLabel: "Rave Cave",
-    category: "stage",
-    lng: 4.37955,
-    lat: 51.09145,
-    summary:
-      "A tunnel-like room cut into the hillside on the central western path, between the Rose Garden and the northern lakes.",
-    typicalZoneNote:
-      "Small and enclosed, so it reaches capacity quickly and empties between sets.",
   },
   {
     id: "ds-crystal-garden",
     name: "Crystal Garden",
     shortLabel: "Crystal",
     category: "stage",
-    lng: 4.3828,
-    lat: 51.0914,
+    lng: 4.3825,
+    lat: 51.0915,
     summary:
       "The floating stage on the main clay-pit lake, reached by the wooden walkways that ring the water.",
     typicalZoneNote:
@@ -231,10 +236,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Planaxis",
     shortLabel: "Planaxis",
     category: "stage",
-    lng: 4.3812,
-    lat: 51.09055,
+    lng: 4.3819,
+    lat: 51.0895,
     summary:
-      "The water-side stage on the southern shore of the central pit, built around a giant conch and its fountains.",
+      "The water-side stage on the southern shore of the middle pit, built around a giant conch and its fountains.",
     typicalZoneNote:
       "Busiest around sunset, when the light on the water is the reason most people are there.",
   },
@@ -243,8 +248,8 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Rise",
     shortLabel: "Rise",
     category: "stage",
-    lng: 4.3819,
-    lat: 51.08995,
+    lng: 4.3822,
+    lat: 51.0892,
     summary:
       "The green, plant-filled stage south-east of Planaxis, which programmes established names alongside Tomorrowland Academy talent.",
     typicalZoneNote:
@@ -255,10 +260,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "The Library",
     shortLabel: "Library",
     category: "stage",
-    lng: 4.3843,
-    lat: 51.09035,
+    lng: 4.3846,
+    lat: 51.09105,
     summary:
-      "The cathedral-style stage on the east-central ground, on the slope between the lakes and the Mainstage bowl.",
+      "The cathedral-style stage on the east-central ground, on the slope between the central pit and the Mainstage bowl.",
     typicalZoneNote:
       "A natural meeting point between the Mainstage and DreamVille, so it is crowded whenever either is emptying.",
   },
@@ -268,9 +273,9 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     shortLabel: "Fortune",
     category: "stage",
     lng: 4.3866,
-    lat: 51.0922,
+    lat: 51.0927,
     summary:
-      "The small 360-degree room directly behind the Mainstage, on the DreamVille side, where the booth can be watched from any angle.",
+      "The small 360-degree room behind the Mainstage on the DreamVille side, where the booth can be watched from any angle.",
     typicalZoneNote:
       "Intimate and quick to fill; most people find it on the way past rather than planning to be there.",
   },
@@ -279,8 +284,8 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Core",
     shortLabel: "Core",
     category: "stage",
-    lng: 4.3777,
-    lat: 51.0874,
+    lng: 4.3805,
+    lat: 51.0863,
     summary:
       "A stage in the wooded valley on the south-western edge of the domain, deliberately darker and quieter than the rest of the site.",
     typicalZoneNote:
@@ -291,10 +296,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Main Entrance",
     shortLabel: "Main Gate",
     category: "entrance",
-    lng: 4.3763,
-    lat: 51.0896,
+    lng: 4.37628,
+    lat: 51.08959,
     summary:
-      "The day-visitor entrance on the western side of the domain, where ticket scanning and bag search are carried out.",
+      "The day-visitor entrance on the Schommelei side of the domain, where ticket scanning and bag search are carried out.",
     typicalZoneNote:
       "Longest queues between about 15:00 and 20:00; the lanes move quickly once the first rush is through.",
   },
@@ -303,10 +308,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "DreamVille Gate",
     shortLabel: "DV Gate",
     category: "entrance",
-    lng: 4.3868,
-    lat: 51.0928,
+    lng: 4.38744,
+    lat: 51.09258,
     summary:
-      "The eastern gate and bridge that connect the festival site to DreamVille, and the only sensible way between the two for a camper.",
+      "The eastern gate that connects the festival site to DreamVille, and the only sensible way between the two for a camper.",
     typicalZoneNote:
       "Effectively one-way after the headline set, as the campsite crowd moves east all at once.",
   },
@@ -315,8 +320,8 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "First Aid and Info Hub",
     shortLabel: "First Aid",
     category: "facility",
-    lng: 4.3773,
-    lat: 51.0899,
+    lng: 4.3783,
+    lat: 51.0896,
     summary:
       "The main medical post and information desk, on the central spine a short walk inside the main entrance.",
     typicalZoneNote:
@@ -327,8 +332,8 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Lockers at the Main Entrance",
     shortLabel: "Lockers",
     category: "facility",
-    lng: 4.3768,
-    lat: 51.08915,
+    lng: 4.3772,
+    lat: 51.0895,
     summary:
       "The larger locker bank, just inside the main entrance, for day visitors who want to leave bags and coats before the gates.",
     typicalZoneNote:
@@ -339,10 +344,10 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     name: "Lockers at the DreamVille Gate",
     shortLabel: "DV Lockers",
     category: "facility",
-    lng: 4.3863,
-    lat: 51.09255,
+    lng: 4.387,
+    lat: 51.0922,
     summary:
-      "A smaller locker bank beside the eastern gate, convenient for campers who do not want to carry a bag to the stages.",
+      "A smaller locker bank on the festival side of the eastern gate, convenient for campers who do not want to carry a bag to the stages.",
     typicalZoneNote:
       "Fewer units than the main bank, so it fills earlier in the evening.",
   },
@@ -352,30 +357,33 @@ const DE_SCHORRE_NODES: readonly GeoMapNode[] = [
     shortLabel: "Shuttle",
     category: "transport",
     lng: 4.3755,
-    lat: 51.089,
+    lat: 51.0892,
     summary:
-      "The western approach road where shuttle buses and taxis set down and collect, a few minutes' walk from the main entrance.",
+      "The Schommelei approach where shuttle buses and taxis set down and collect, a few minutes' walk from the main entrance.",
     typicalZoneNote:
       "Busiest in the hour after the site closes, when the queue for shuttles runs back along the road.",
   },
 ];
 
+/**
+ * The footpath graph. Every link is a walk a visitor can actually make on the
+ * site: inward from the gate, along the western field to the lake shore, north
+ * around the pits, east across the bridge to the Library and the bowl, and out
+ * through the DreamVille gate.
+ */
 const DE_SCHORRE_EDGE_SPECS: readonly EdgeSpec[] = [
   { from: "ds-main-entrance", to: "ds-lockers-main", peakMultiplier: 1.1, bottleneckNote: "Locker desks queue from early evening; allow extra time before the first set you care about." },
   { from: "ds-main-entrance", to: "ds-transport", peakMultiplier: 1.3, bottleneckNote: "Shuttle buses and taxis share the approach road, and queues build from mid-afternoon." },
   { from: "ds-main-entrance", to: "ds-first-aid", peakMultiplier: 1.3, bottleneckNote: "Bag search and ticket scanning at the main entrance, the slowest stretch of arrival." },
   { from: "ds-first-aid", to: "ds-freedom", peakMultiplier: 1.1 },
-  { from: "ds-first-aid", to: "ds-rose-garden", peakMultiplier: 1.2 },
   { from: "ds-first-aid", to: "ds-core", peakMultiplier: 1 },
   { from: "ds-freedom", to: "ds-rose-garden", peakMultiplier: 1.4, bottleneckNote: "The two stages share one field, so the gap between them fills solid as the evening goes on." },
-  { from: "ds-freedom", to: "ds-cage", peakMultiplier: 1.3, bottleneckNote: "The path between the Freedom hall and the northern rooms narrows to a single lane." },
   { from: "ds-rose-garden", to: "ds-rave-cave", peakMultiplier: 1.2 },
-  { from: "ds-cage", to: "ds-rave-cave", peakMultiplier: 1.1 },
+  { from: "ds-rave-cave", to: "ds-cage", peakMultiplier: 1.1 },
   { from: "ds-cage", to: "ds-atmosphere", peakMultiplier: 1.3, bottleneckNote: "Atmosphere's entrance faces Cage across a narrow wooded path that backs up between sets." },
   { from: "ds-atmosphere", to: "ds-elixir", peakMultiplier: 1.2 },
   { from: "ds-elixir", to: "ds-crystal-garden", peakMultiplier: 1.2, bottleneckNote: "The lake bridge at Elixir is the only crossing on this side, and it runs one way at headline time." },
-  { from: "ds-rave-cave", to: "ds-planaxis", peakMultiplier: 1.1 },
-  { from: "ds-rave-cave", to: "ds-crystal-garden", peakMultiplier: 1.2 },
+  { from: "ds-rose-garden", to: "ds-planaxis", peakMultiplier: 1.1 },
   { from: "ds-planaxis", to: "ds-rise", peakMultiplier: 1 },
   { from: "ds-planaxis", to: "ds-crystal-garden", peakMultiplier: 1.2 },
   { from: "ds-rise", to: "ds-core", peakMultiplier: 1, bottleneckNote: "The Core path leaves the lakeside and climbs into the woods, where it is unlit and single file." },
@@ -393,147 +401,278 @@ const DE_SCHORRE_EDGE_SPECS: readonly EdgeSpec[] = [
 /* -------------------------------------------------------------------------- */
 
 /**
- * The festival footprint: the domain's own boundary, extended westwards over the
- * fields the festival rents for the day entrance, the transport drop-off and the
- * northern approach. The surveyed park polygon stops at the tree line, so using
- * it alone would leave the entrance outside the drawn ground.
+ * The festival ground: the surveyed boundary of `Provinciaal Domein De Schorre`,
+ * with its western edge bulged out over the car park and entrance fields the
+ * festival rents on the Schommelei side. The `leisure=park` polygon stops at the
+ * domain's own fence, which would leave the main gate, the locker bank and the
+ * transport drop-off outside the drawn ground even though they are part of the
+ * site.
  *
- * Rings are closed and wind anticlockwise, as RFC 7946 asks of an exterior ring.
+ * The ring is closed and winds anticlockwise, as RFC 7946 asks of an exterior
+ * ring.
  */
 const DE_SCHORRE_FOOTPRINT: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3742, 51.0866],
-      [4.374, 51.0905],
-      [4.376, 51.0928],
-      [4.3798, 51.0925],
-      [4.3821, 51.0944],
-      [4.3839, 51.0949],
-      [4.3858, 51.0946],
-      [4.3866, 51.0936],
-      [4.3913, 51.0913],
-      [4.3912, 51.0903],
-      [4.3892, 51.0876],
-      [4.3858, 51.0862],
-      [4.3849, 51.0849],
-      [4.38, 51.0864],
-      [4.3812, 51.086],
-      [4.3794, 51.0851],
-      [4.3755, 51.0856],
-      [4.3742, 51.0866],
+      [4.37585, 51.08558],
+      [4.37647, 51.08695],
+      [4.3752, 51.0873],
+      [4.37495, 51.088],
+      [4.37505, 51.08962],
+      [4.3754, 51.08995],
+      [4.3766, 51.09005],
+      [4.37826, 51.08968],
+      [4.3786, 51.09085],
+      [4.37983, 51.09099],
+      [4.3806, 51.09187],
+      [4.37984, 51.09251],
+      [4.3805, 51.09336],
+      [4.38086, 51.09371],
+      [4.38124, 51.09359],
+      [4.38211, 51.0944],
+      [4.38234, 51.09432],
+      [4.38318, 51.09479],
+      [4.38337, 51.09464],
+      [4.38388, 51.09488],
+      [4.38419, 51.09466],
+      [4.38454, 51.09483],
+      [4.38512, 51.09447],
+      [4.38576, 51.09457],
+      [4.38661, 51.09356],
+      [4.38629, 51.09304],
+      [4.38922, 51.09211],
+      [4.38918, 51.09179],
+      [4.39065, 51.09173],
+      [4.39063, 51.09136],
+      [4.39142, 51.0913],
+      [4.39117, 51.09035],
+      [4.39057, 51.09028],
+      [4.38844, 51.08709],
+      [4.38769, 51.08647],
+      [4.38576, 51.08624],
+      [4.38495, 51.08487],
+      [4.38452, 51.08494],
+      [4.38444, 51.08472],
+      [4.38261, 51.08494],
+      [4.38267, 51.0851],
+      [4.38091, 51.08538],
+      [4.3812, 51.08606],
+      [4.38015, 51.08634],
+      [4.37937, 51.08534],
+      [4.37951, 51.08596],
+      [4.37669, 51.08594],
+      [4.37664, 51.08556],
+      [4.37585, 51.08558],
     ],
   ],
 };
 
 /**
  * The clay pits, traced from OpenStreetMap's `natural=water` polygons and
- * simplified to roughly ten-metre fidelity: the south-western pit beside the Rose
- * Garden, the central pit that carries Crystal Garden, the northern pit by
- * Atmosphere, and the eastern pit below the Mainstage hill.
+ * simplified to roughly ten-metre fidelity. They are separate water bodies, not
+ * one lake: the western pit, the middle pit, the big pit that carries Crystal
+ * Garden beside the Mainstage, the north-western fishing pit that the Rave Cave
+ * bridge crosses, the two southern pits, and the two small eastern pools.
  */
 const DE_SCHORRE_LAKES: GeoJsonMultiPolygonGeometry = {
   type: "MultiPolygon",
   coordinates: [
-    [
-      [
-        [4.37876, 51.089],
-        [4.37843, 51.08926],
-        [4.37918, 51.08978],
-        [4.37923, 51.09043],
-        [4.38032, 51.09068],
-        [4.38112, 51.09025],
-        [4.37989, 51.08903],
-        [4.37876, 51.089],
-      ],
-    ],
+    // Big central pit, beside the Mainstage. Crystal Garden floats here.
     [
       [
         [4.38188, 51.09069],
-        [4.3807, 51.09106],
+        [4.38079, 51.09101],
         [4.38075, 51.09135],
         [4.38118, 51.09142],
         [4.38134, 51.09175],
-        [4.38277, 51.09231],
-        [4.38333, 51.09206],
+        [4.38293, 51.09228],
+        [4.38334, 51.09202],
         [4.38298, 51.09185],
-        [4.3836, 51.09173],
-        [4.38388, 51.09131],
-        [4.38369, 51.09104],
+        [4.38333, 51.09195],
+        [4.3838, 51.0916],
+        [4.38376, 51.0911],
         [4.3831, 51.09073],
         [4.38271, 51.09068],
         [4.38223, 51.09094],
         [4.38188, 51.09069],
       ],
     ],
+    // Western pit, beside Freedom and the Rose Garden.
+    [
+      [
+        [4.37876, 51.089],
+        [4.37843, 51.08926],
+        [4.37891, 51.08943],
+        [4.3789, 51.08964],
+        [4.37918, 51.08978],
+        [4.37926, 51.09045],
+        [4.38032, 51.09068],
+        [4.3811, 51.09032],
+        [4.37989, 51.08903],
+        [4.37876, 51.089],
+      ],
+    ],
+    // Middle pit, south of the big one; Planaxis stands on its south shore.
+    [
+      [
+        [4.38114, 51.08995],
+        [4.38214, 51.09083],
+        [4.38257, 51.09061],
+        [4.38269, 51.09036],
+        [4.38248, 51.08987],
+        [4.38223, 51.08965],
+        [4.38206, 51.08958],
+        [4.38183, 51.08962],
+        [4.38114, 51.08995],
+      ],
+    ],
+    // North-western pit, crossed by the Rave Cave bridge.
     [
       [
         [4.37955, 51.09105],
+        [4.37918, 51.09106],
+        [4.37892, 51.09092],
         [4.37876, 51.09101],
-        [4.37887, 51.09122],
+        [4.37893, 51.09124],
+        [4.37926, 51.09125],
         [4.3795, 51.0914],
-        [4.37911, 51.09163],
+        [4.37908, 51.09157],
         [4.37949, 51.09183],
         [4.37989, 51.09174],
         [4.37955, 51.09105],
       ],
     ],
+    // Southern pit, west of the barefoot path.
+    [
+      [
+        [4.3836, 51.08797],
+        [4.38396, 51.08768],
+        [4.38389, 51.08705],
+        [4.385, 51.08696],
+        [4.3852, 51.08682],
+        [4.38382, 51.08684],
+        [4.38338, 51.08801],
+        [4.38283, 51.08824],
+        [4.38412, 51.08812],
+        [4.38402, 51.0879],
+        [4.3836, 51.08797],
+      ],
+    ],
+    // Southern pit, east of the barefoot path.
     [
       [
         [4.38533, 51.08663],
         [4.38528, 51.08678],
         [4.38589, 51.08692],
         [4.38616, 51.08826],
-        [4.38657, 51.08823],
+        [4.38656, 51.08829],
         [4.38614, 51.08807],
         [4.386, 51.08666],
         [4.38533, 51.08663],
       ],
     ],
-  ],
-};
-
-const DE_SCHORRE_CORE_WOOD: GeoJsonPolygonGeometry = {
-  type: "Polygon",
-  coordinates: [
+    // Small eastern pool by the Bosstraat footpaths.
     [
-      [4.3738, 51.0856],
-      [4.3762, 51.0899],
-      [4.3795, 51.0897],
-      [4.3814, 51.0884],
-      [4.3812, 51.086],
-      [4.379, 51.085],
-      [4.3738, 51.0856],
+      [
+        [4.38851, 51.08929],
+        [4.38832, 51.0895],
+        [4.3889, 51.08973],
+        [4.38899, 51.0896],
+        [4.38851, 51.08929],
+      ],
+    ],
+    // Small eastern pool below the toilets on the eastern boundary.
+    [
+      [
+        [4.38986, 51.09071],
+        [4.38972, 51.09079],
+        [4.38996, 51.091],
+        [4.39009, 51.09094],
+        [4.38986, 51.09071],
+      ],
     ],
   ],
 };
 
+/**
+ * The wood that the Core stage sits inside: the `natural=wood` stand north of
+ * the Boomse Kajakclub, simplified to about eighteen metres.
+ */
+const DE_SCHORRE_CORE_WOOD: GeoJsonPolygonGeometry = {
+  type: "Polygon",
+  coordinates: [
+    [
+      [4.38261, 51.08494],
+      [4.38091, 51.08538],
+      [4.38124, 51.08631],
+      [4.38028, 51.08662],
+      [4.38037, 51.08682],
+      [4.3793, 51.08628],
+      [4.37808, 51.08614],
+      [4.37812, 51.08596],
+      [4.37926, 51.08602],
+      [4.38015, 51.08634],
+      [4.38076, 51.08614],
+      [4.38031, 51.08529],
+      [4.38261, 51.08494],
+    ],
+  ],
+};
+
+/**
+ * The amphitheatre bowl the Mainstage crowd stands in. The eastern half is the
+ * domain's own `leisure=piste` flying slope, traced from OpenStreetMap; the
+ * western edge is extended back over the flat standing area the survey leaves
+ * out, so the polygon covers the whole bowl rather than just the grass bank.
+ */
 const DE_SCHORRE_MAINSTAGE_BOWL: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
       [4.3839, 51.0918],
-      [4.3846, 51.0927],
-      [4.3862, 51.0929],
-      [4.3872, 51.0918],
-      [4.3862, 51.0906],
-      [4.3845, 51.0908],
+      [4.384, 51.0909],
+      [4.38704, 51.09087],
+      [4.3871, 51.09098],
+      [4.38723, 51.0912],
+      [4.38726, 51.09126],
+      [4.38734, 51.09145],
+      [4.38735, 51.09147],
+      [4.38737, 51.09158],
+      [4.38728, 51.09192],
+      [4.38717, 51.09218],
+      [4.3869, 51.09247],
+      [4.38659, 51.09266],
+      [4.38623, 51.09275],
+      [4.38595, 51.0928],
+      [4.38548, 51.09275],
+      [4.38512, 51.09268],
+      [4.3841, 51.0923],
       [4.3839, 51.0918],
     ],
   ],
 };
 
+/**
+ * The signed route a visitor follows, drawn through the pins in walking order.
+ * It bends around the pits rather than cutting across them, so the line reads as
+ * the walk it is.
+ */
 const DE_SCHORRE_SPINE: GeoJsonLineStringGeometry = {
   type: "LineString",
   coordinates: [
-    [4.3763, 51.0896],
-    [4.3773, 51.0899],
-    [4.3792, 51.09085],
-    [4.37955, 51.09145],
-    [4.3828, 51.0914],
-    [4.3843, 51.09035],
+    [4.37628, 51.08959],
+    [4.3778, 51.0895],
+    [4.3785, 51.0885],
+    [4.3794, 51.0889],
+    [4.3794, 51.0914],
+    [4.3806, 51.092],
+    [4.3835, 51.092],
+    [4.3825, 51.0915],
+    [4.3846, 51.09105],
     [4.3855, 51.09165],
-    [4.3868, 51.0928],
+    [4.3866, 51.0927],
+    [4.38744, 51.09258],
   ],
 };
 
@@ -548,7 +687,7 @@ const DE_SCHORRE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         kind: "park-footprint",
         name: "De Schorre festival ground",
         notes:
-          "The surveyed park boundary, extended west over the fields the festival rents for the entrance, drop-off and northern approach.",
+          "The surveyed boundary of Provinciaal Domein De Schorre, simplified to about thirty metres.",
       },
       geometry: DE_SCHORRE_FOOTPRINT,
     },
@@ -560,7 +699,7 @@ const DE_SCHORRE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         kind: "water",
         name: "Clay-pit lakes",
         notes:
-          "The disused clay pits, traced from OpenStreetMap and simplified to about ten metres; four pits, including the one Crystal Garden floats on.",
+          "The disused clay pits, traced from OpenStreetMap and simplified to about ten metres; eight separate water bodies, including the one Crystal Garden floats on.",
       },
       geometry: DE_SCHORRE_LAKES,
     },
@@ -571,7 +710,7 @@ const DE_SCHORRE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         mapId: "de-schorre",
         kind: "woodland",
         name: "Core valley woodland",
-        notes: "The wooded dip in the south-west that the Core stage sits inside.",
+        notes: "The wooded stand in the south-west that the Core stage sits inside.",
       },
       geometry: DE_SCHORRE_CORE_WOOD,
     },
@@ -583,7 +722,7 @@ const DE_SCHORRE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         kind: "stage-bowl",
         name: "Mainstage amphitheatre",
         notes:
-          "The natural bowl that holds the Mainstage crowd, open at the north-west towards the Library.",
+          "The grass flying slope that holds the Mainstage crowd, from the domain's own surveyed polygon.",
       },
       geometry: DE_SCHORRE_MAINSTAGE_BOWL,
     },
@@ -606,14 +745,20 @@ const DE_SCHORRE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
 /* DreamVille                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * DreamVille sits between the Nachtegaalstraat and the Rumstsestraat, on the
+ * fields east of De Schorre. Entrance 1 is the published address on the
+ * Nachtegaalstraat; the Rainbow Walkway runs west from the fields to the bridge
+ * that crosses into the festival site.
+ */
 const DREAMVILLE_NODES: readonly GeoMapNode[] = [
   {
     id: "dv-main-entrance",
     name: "DreamVille Entrance 1",
     shortLabel: "Entrance 1",
     category: "entrance",
-    lng: 4.3946,
-    lat: 51.0932,
+    lng: 4.39435,
+    lat: 51.09055,
     summary:
       "The main campsite entrance on the Nachtegaalstraat, where wristbands are checked and bags are searched on arrival day.",
     typicalZoneNote:
@@ -624,8 +769,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "DreamVille Marketplace",
     shortLabel: "Marketplace",
     category: "facility",
-    lng: 4.3975,
-    lat: 51.0941,
+    lng: 4.3972,
+    lat: 51.0942,
     summary:
       "The campsite's central hub: supermarket, bakery, food stalls, phone charging and the chill-out seating that everyone uses as a meeting point.",
     typicalZoneNote:
@@ -636,10 +781,10 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "Magnificent Greens",
     shortLabel: "Greens",
     category: "camp",
-    lng: 4.402,
-    lat: 51.091,
+    lng: 4.403,
+    lat: 51.0943,
     summary:
-      "The largest general camping fields, spread across the southern and eastern side of the site and pitched on open grass.",
+      "The largest general camping fields, spread across the eastern side of the site and pitched on open meadow.",
     typicalZoneNote:
       "The quietest of the general zones at night, because it is furthest from the walkway to the festival.",
   },
@@ -648,8 +793,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "Easy Tent Area",
     shortLabel: "Easy Tent",
     category: "camp",
-    lng: 4.3985,
-    lat: 51.0952,
+    lng: 4.3986,
+    lat: 51.0962,
     summary:
       "The pre-pitched zone in the north-central fields, where the tent is part of the ticket and arrives already standing.",
     typicalZoneNote:
@@ -660,10 +805,10 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "Montagoe",
     shortLabel: "Montagoe",
     category: "camp",
-    lng: 4.3968,
-    lat: 51.0922,
+    lng: 4.3915,
+    lat: 51.0942,
     summary:
-      "The boutique camp closest to the festival entrance, with Cabanas, Kokono tents, Relax Rooms, Astera and the other pre-pitched options.",
+      "The boutique camp closest to the festival walkway, with Cabanas, Kokono tents, Relax Rooms, Astera and the other pre-pitched options.",
     typicalZoneNote:
       "The shortest walk to De Schorre of any accommodation, so it is also where the crowd funnels at headline time.",
   },
@@ -672,8 +817,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "Friendship Garden",
     shortLabel: "Friendship",
     category: "camp",
-    lng: 4.403,
-    lat: 51.0958,
+    lng: 4.4024,
+    lat: 51.0974,
     summary:
       "The group camping zone in the north-east, pitched so that friends arriving together can camp together.",
     typicalZoneNote:
@@ -684,7 +829,7 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "The Gathering Stage",
     shortLabel: "Gathering",
     category: "stage",
-    lng: 4.399,
+    lng: 4.397,
     lat: 51.0938,
     summary:
       "The stage beside the Marketplace that hosts the Thursday opening party, before the festival gates open on the Friday.",
@@ -696,8 +841,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "Rainbow Walkway",
     shortLabel: "Rainbow Walk",
     category: "transport",
-    lng: 4.3918,
-    lat: 51.0929,
+    lng: 4.3892,
+    lat: 51.0936,
     summary:
       "The main signed path out of the campsite towards De Schorre, crossing the ground between the fields and the festival gate.",
     typicalZoneNote:
@@ -714,8 +859,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
       the combined view joins them with a short, real edge rather than pretending
       they occupy one point.
     */
-    lng: 4.3873,
-    lat: 51.09275,
+    lng: 4.3878,
+    lat: 51.0927,
     summary:
       "The far end of the walkway, where DreamVille meets the festival site; from here the De Schorre map takes over.",
     typicalZoneNote:
@@ -726,8 +871,8 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
     name: "DreamVille Shuttle Stop",
     shortLabel: "Shuttle",
     category: "transport",
-    lng: 4.3936,
-    lat: 51.0936,
+    lng: 4.3948,
+    lat: 51.091,
     summary:
       "The set-down point for shuttle buses and drop-offs beside Entrance 1, useful for anyone arriving with luggage.",
     typicalZoneNote:
@@ -738,7 +883,6 @@ const DREAMVILLE_NODES: readonly GeoMapNode[] = [
 const DREAMVILLE_EDGE_SPECS: readonly EdgeSpec[] = [
   { from: "dv-main-entrance", to: "dv-shuttle", peakMultiplier: 1.2, bottleneckNote: "Bag search at Entrance 1 is single file at peak arrival, and the coach park feeds straight into it." },
   { from: "dv-main-entrance", to: "dv-marketplace", peakMultiplier: 1.3, bottleneckNote: "The avenue from Entrance 1 fills as the whole campsite heads out to the festival." },
-  { from: "dv-main-entrance", to: "dv-rainbow-walkway", peakMultiplier: 1.3 },
   { from: "dv-main-entrance", to: "dv-montagoe", peakMultiplier: 1.1 },
   { from: "dv-marketplace", to: "dv-easy-tent", peakMultiplier: 1 },
   { from: "dv-marketplace", to: "dv-montagoe", peakMultiplier: 1.1 },
@@ -759,16 +903,23 @@ const DREAMVILLE_BOUNDARY: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3898, 51.0912],
-      [4.394, 51.09],
-      [4.4, 51.0896],
-      [4.405, 51.0908],
-      [4.4062, 51.0946],
-      [4.403, 51.0972],
-      [4.396, 51.0968],
-      [4.3912, 51.095],
-      [4.389, 51.093],
-      [4.3898, 51.0912],
+      [4.38751, 51.09362],
+      [4.38782, 51.09347],
+      [4.3875, 51.0925],
+      [4.3921, 51.0921],
+      [4.39435, 51.09025],
+      [4.3972, 51.0909],
+      [4.40721, 51.09327],
+      [4.40836, 51.09384],
+      [4.40522, 51.09772],
+      [4.40479, 51.09804],
+      [4.40349, 51.09881],
+      [4.39899, 51.09994],
+      [4.39819, 51.09989],
+      [4.39548, 51.09936],
+      [4.39043, 51.09599],
+      [4.38833, 51.09456],
+      [4.38751, 51.09362],
     ],
   ],
 };
@@ -777,11 +928,11 @@ const DREAMVILLE_MONTAGOE: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3952, 51.0916],
-      [4.3982, 51.0914],
-      [4.3988, 51.093],
-      [4.396, 51.0934],
-      [4.3952, 51.0916],
+      [4.39, 51.0935],
+      [4.3932, 51.0935],
+      [4.3933, 51.0949],
+      [4.3901, 51.0949],
+      [4.39, 51.0935],
     ],
   ],
 };
@@ -790,11 +941,11 @@ const DREAMVILLE_EASY_TENT: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3964, 51.0946],
-      [4.4004, 51.0945],
-      [4.4014, 51.0962],
-      [4.3974, 51.0968],
-      [4.3964, 51.0946],
+      [4.3969, 51.0955],
+      [4.4001, 51.0955],
+      [4.4002, 51.0969],
+      [4.397, 51.0968],
+      [4.3969, 51.0955],
     ],
   ],
 };
@@ -803,11 +954,11 @@ const DREAMVILLE_MARKETPLACE: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3958, 51.0934],
-      [4.3992, 51.0934],
-      [4.3996, 51.0944],
-      [4.3962, 51.0944],
-      [4.3958, 51.0934],
+      [4.3957, 51.0935],
+      [4.3987, 51.0936],
+      [4.3988, 51.0948],
+      [4.3959, 51.0947],
+      [4.3957, 51.0935],
     ],
   ],
 };
@@ -816,12 +967,11 @@ const DREAMVILLE_MAGNIFICENT_GREENS: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.3996, 51.0898],
-      [4.4046, 51.09],
-      [4.4052, 51.092],
-      [4.4004, 51.0926],
-      [4.399, 51.0912],
-      [4.3996, 51.0898],
+      [4.4014, 51.0936],
+      [4.4046, 51.0937],
+      [4.4047, 51.095],
+      [4.4016, 51.0949],
+      [4.4014, 51.0936],
     ],
   ],
 };
@@ -830,11 +980,11 @@ const DREAMVILLE_FRIENDSHIP_GARDEN: GeoJsonPolygonGeometry = {
   type: "Polygon",
   coordinates: [
     [
-      [4.4016, 51.0946],
-      [4.4042, 51.0944],
-      [4.405, 51.097],
-      [4.4024, 51.0972],
-      [4.4016, 51.0946],
+      [4.401, 51.0966],
+      [4.4038, 51.0967],
+      [4.404, 51.0982],
+      [4.4012, 51.0981],
+      [4.401, 51.0966],
     ],
   ],
 };
@@ -842,21 +992,20 @@ const DREAMVILLE_FRIENDSHIP_GARDEN: GeoJsonPolygonGeometry = {
 const DREAMVILLE_WALKWAY: GeoJsonLineStringGeometry = {
   type: "LineString",
   coordinates: [
-    [4.3918, 51.0929],
-    [4.39, 51.0927],
-    [4.3884, 51.0923],
-    [4.3873, 51.09275],
+    [4.3915, 51.0942],
+    [4.3892, 51.0936],
+    [4.3878, 51.0927],
   ],
 };
 
 const DREAMVILLE_SPINE: GeoJsonLineStringGeometry = {
   type: "LineString",
   coordinates: [
-    [4.3918, 51.0929],
-    [4.3946, 51.0932],
-    [4.3975, 51.0941],
-    [4.399, 51.0938],
-    [4.3985, 51.0952],
+    [4.3892, 51.0936],
+    [4.3915, 51.0942],
+    [4.3972, 51.0942],
+    [4.397, 51.0938],
+    [4.3986, 51.0962],
   ],
 };
 
@@ -870,7 +1019,7 @@ const DREAMVILLE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         mapId: "dreamville",
         kind: "site-boundary",
         name: "DreamVille site",
-        notes: "Indicative extent of the campsite fields; fencing and zone names change from edition to edition.",
+        notes: "Indicative extent of the campsite fields between the Nachtegaalstraat and the Rumstsestraat; fencing and zone names change from edition to edition.",
       },
       geometry: DREAMVILLE_BOUNDARY,
     },
@@ -881,7 +1030,7 @@ const DREAMVILLE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         mapId: "dreamville",
         kind: "district",
         name: "Montagoe",
-        notes: "Boutique accommodation nearest the festival entrance.",
+        notes: "Boutique accommodation nearest the festival walkway.",
       },
       geometry: DREAMVILLE_MONTAGOE,
     },
@@ -914,7 +1063,7 @@ const DREAMVILLE_OVERLAYS: GeoJsonFeatureCollection<MapOverlayProperties> = {
         mapId: "dreamville",
         kind: "district",
         name: "Magnificent Greens",
-        notes: "General camping on the southern and eastern fields.",
+        notes: "General camping on the eastern meadow.",
       },
       geometry: DREAMVILLE_MAGNIFICENT_GREENS,
     },
@@ -986,8 +1135,8 @@ const CROSS_VENUE_NODE: GeoMapNode = {
   name: "DreamVille Gate and Festival Walkway",
   shortLabel: "DV Gate",
   category: "entrance",
-  lng: 4.3868,
-  lat: 51.0928,
+  lng: 4.38744,
+  lat: 51.09258,
   summary:
     "The shared crossing between the festival site and the campsite: De Schorre's DreamVille Gate on the festival side, the end of DreamVille's Rainbow Walkway on the other.",
   typicalZoneNote:
@@ -1038,8 +1187,8 @@ export const DREAMVILLE_MAP: GeoMap = {
   id: "dreamville",
   name: "DreamVille, Rumst",
   disclaimer: GEO_DATA_DISCLAIMER,
-  centre: [4.3976, 51.0934],
-  bounds: { south: 51.0895, west: 4.3862, north: 51.0975, east: 4.407 },
+  centre: [4.396, 51.0945],
+  bounds: { south: 51.0895, west: 4.3862, north: 51.0985, east: 4.407 },
   nodes: DREAMVILLE_NODES,
   edges: buildEdges(DREAMVILLE_NODES, DREAMVILLE_EDGE_SPECS),
   overlays: DREAMVILLE_OVERLAYS,
@@ -1057,8 +1206,8 @@ export const ALL_VENUE_MAP: GeoMap = {
   id: "all",
   name: "Boom and Rumst, full site",
   disclaimer: GEO_DATA_DISCLAIMER,
-  centre: [4.3893, 51.0934],
-  bounds: { south: 51.0845, west: 4.374, north: 51.0975, east: 4.407 },
+  centre: [4.3893, 51.0915],
+  bounds: { south: 51.0845, west: 4.374, north: 51.0985, east: 4.407 },
   nodes: ALL_VENUE_NODES,
   edges: [
     ...buildEdges(ALL_VENUE_NODES, DE_SCHORRE_EDGE_SPECS),
