@@ -9,8 +9,8 @@
  * code path is one function:
  *
  * - `openrouter` (default) — <https://openrouter.ai/api/v1/chat/completions>.
- *   Model is any OpenRouter slug, so `google/gemini-3.1-flash-lite-preview` is
- *   only a default and never a hard-coded choice. The request carries
+ *   Model is any OpenRouter slug, so `google/gemini-2.5-flash` is only a default
+ *   and never a hard-coded choice. The request carries
  *   `provider: { data_collection: "deny" }` so OpenRouter will only route to
  *   upstreams that do not train on prompts, plus the `HTTP-Referer` and
  *   `X-Title` attribution headers OpenRouter asks for.
@@ -120,12 +120,14 @@ export const MISTRAL_ENDPOINT = "https://api.eu.mistral.ai/v1/chat/completions";
 /**
  * The launch default.
  *
- * Gemini 3.1 Flash-Lite is the cheap tier, and a short-answer workload is
- * output-heavy so the "lite" label is not automatically the cheapest choice. Any
- * OpenRouter slug can be set in `OPENROUTER_MODEL`, including the Pro preview, so
- * this default is a starting point rather than a constraint.
+ * Gemini 2.5 Flash is the stable general-purpose tier. A short-answer workload is
+ * output-heavy, so the cheaper "lite" tier is not automatically the cheaper choice
+ * once a reasoning model's per-token output rate is counted, and a preview slug can
+ * be withdrawn with little notice. Any OpenRouter slug can be set in
+ * `OPENROUTER_MODEL`, including a preview, so this default is a starting point
+ * rather than a constraint.
  */
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite-preview";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
 export const DEFAULT_MISTRAL_MODEL = "mistral-small-latest";
 
 /** The OpenRouter attribution header value. */
@@ -161,6 +163,8 @@ const MODEL_PRICES_USD_PER_MTOK: ReadonlyArray<{
   readonly input: number;
   readonly output: number;
 }> = [
+  { prefix: "google/gemini-2.5-flash-lite", input: 0.1, output: 0.4 },
+  { prefix: "google/gemini-2.5-flash", input: 0.3, output: 2.5 },
   { prefix: "google/gemini-3.1-flash-lite", input: 0.1, output: 0.4 },
   { prefix: "google/gemini-3.1-flash", input: 0.3, output: 2.5 },
   { prefix: "google/gemini-3.1-pro", input: 1.25, output: 10 },

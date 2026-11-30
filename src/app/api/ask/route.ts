@@ -28,7 +28,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { askGuide, oldestDate, type Citation } from "@/lib/ai/answer";
 import { providerFromEnv, readProviderConfig } from "@/lib/ai/provider";
-import { MAX_QUESTION_CHARS, MIN_QUESTION_CHARS } from "@/lib/ai/prompt";
+import { MAX_HISTORY_TURN_CHARS, MAX_HISTORY_MESSAGES, MAX_QUESTION_CHARS, MIN_QUESTION_CHARS } from "@/lib/ai/prompt";
 import { COURTESY_MODEL, courtesyReply } from "@/lib/ai/small-talk";
 import {
   describeSpendLedger,
@@ -42,8 +42,13 @@ import { getTrustedClientIp, hashClientIp, isIpHashSaltConfigured } from "@/lib/
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { getRateLimiter, RateLimiterUnavailableError, warnIfLimiterIsNotShared } from "@/lib/security/rate-limit";
 
-/** A question is short. 4 kB covers 500 characters in any script plus the JSON. */
-export const MAX_BODY_BYTES = 4 * 1024;
+/**
+ * A question is short. 12 kB covers a 500-character question, six 600-character
+ * prior turns and a Turnstile token in any plausible encoding, with room for the
+ * JSON's own punctuation. It is still bounded: the history is capped at turns and
+ * length by the schema below, so a large body cannot buy a larger prompt.
+ */
+export const MAX_BODY_BYTES = 12 * 1024;
 
 /** Ten questions per fifteen minutes per hashed IP, per the feature brief. */
 export const RATE_LIMIT_MAX = 10;
@@ -57,6 +62,12 @@ const RATE_LIMIT_BUCKET = "ask";
  * `strictObject` so an unexpected key is a `422` rather than being ignored: a
  * client sending `systemPrompt` should be told it is not part of the contract,
  * not silently have it dropped while it retries with a variation.
+ *
+ * `history` is capped at six turns of 600 characters, which is what makes the
+ * larger body limit safe: the prompt can only ever grow by a bounded amount, so a
+ * reader cannot spend a page of context — or a month of the budget in one call —
+ * by sending a long transcript. Each turn is a strict object too, so a client
+ * cannot smuggle extra fields in alongside a role.
  */
 export const askRequestSchema = z.strictObject({
   question: z
@@ -70,6 +81,22 @@ export const askRequestSchema = z.strictObject({
   edition: z.enum(["belgium", "winter", "brasil", "all"], {
     error: 'edition must be "belgium", "winter", "brasil" or "all"',
   }).optional(),
+  history: z
+    .array(
+      z.strictObject({
+        role: z.enum(["user", "assistant"], { error: 'history role must be "user" or "assistant"' }),
+        content: z
+          .string({ error: "history content must be text" })
+          .trim()
+          .min(1, { error: "history content must not be empty" })
+          .max(MAX_HISTORY_TURN_CHARS, {
+            error: `history content must be ${MAX_HISTORY_TURN_CHARS} characters or fewer`,
+          }),
+      }),
+      { error: "history must be an array of messages" },
+    )
+    .max(MAX_HISTORY_MESSAGES, { error: `history must be ${MAX_HISTORY_MESSAGES} messages or fewer` })
+    .optional(),
   turnstileToken: z
     .string({ error: "turnstileToken must be text" })
     .max(2048, { error: "turnstileToken is too long" })
@@ -353,6 +380,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       {
         question: parsed.data.question,
         ...(parsed.data.edition === undefined ? {} : { edition: parsed.data.edition }),
+        ...(parsed.data.history === undefined ? {} : { history: parsed.data.history }),
         requestId,
         signal: request.signal,
       },

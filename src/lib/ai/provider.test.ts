@@ -49,14 +49,21 @@ afterEach(() => {
 });
 
 describe("readProviderConfig", () => {
-  it("defaults to OpenRouter with the documented Gemini 3.1 model", () => {
+  it("defaults to OpenRouter with the documented Gemini 2.5 Flash model", () => {
     const config = readProviderConfig(BASE_ENV);
     expect(config.ok).toBe(true);
     if (!config.ok) return;
     expect(config.id).toBe("openrouter");
     expect(config.model).toBe(DEFAULT_OPENROUTER_MODEL);
-    expect(config.model).toContain("gemini-3.1");
+    expect(config.model).toBe("google/gemini-2.5-flash");
     expect(config.endpoint).toBe(OPENROUTER_ENDPOINT);
+  });
+
+  it("still honours an OPENROUTER_MODEL override, including a preview slug", () => {
+    const config = readProviderConfig({ ...BASE_ENV, OPENROUTER_MODEL: "google/gemini-3.1-flash-lite-preview" });
+    expect(config.ok).toBe(true);
+    if (!config.ok) return;
+    expect(config.model).toBe("google/gemini-3.1-flash-lite-preview");
   });
 
   it("accepts any OpenRouter model slug", () => {
@@ -398,6 +405,15 @@ describe("cost estimation", () => {
     const price = priceForModel("google/gemini-3.1-flash-lite-preview");
     expect(price.input).toBeGreaterThan(0);
     expect(price.output).toBeGreaterThan(price.input);
+  });
+
+  it("prices the default model from a specific row rather than the fallback", () => {
+    // A default that falls through to the expensive fallback row would make the cap
+    // bind sooner than the real rate warrants.
+    const priced = priceForModel(DEFAULT_OPENROUTER_MODEL);
+    const fallback = priceForModel("someone/unlisted-model");
+    expect(priced.input).toBeLessThan(fallback.input);
+    expect(priced.output).toBeLessThan(fallback.output);
   });
 
   it("prices an unknown model at the expensive end, so the cap binds sooner", () => {

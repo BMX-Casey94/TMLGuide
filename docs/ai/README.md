@@ -59,7 +59,7 @@ owns.
 | Variable | Required | Default | What it does |
 |---|---|---|---|
 | `OPENROUTER_API_KEY` | yes, for the default provider | — | Server-only. Without it `/api/ask` answers `503` and says so; it never fakes an answer. |
-| `OPENROUTER_MODEL` | no | `google/gemini-3.1-flash-lite-preview` | Any OpenRouter model slug. The Pro preview is `google/gemini-3.1-pro-preview`. |
+| `OPENROUTER_MODEL` | no | `google/gemini-2.5-flash` | Any OpenRouter model slug. A preview slug such as `google/gemini-3.1-flash-lite-preview` works too, but a preview can be withdrawn without notice. |
 | `AI_PROVIDER` | no | `openrouter` | `openrouter` or `mistral`. Any other value is a startup error rather than a silent fallback. |
 | `MISTRAL_API_KEY` | only for `AI_PROVIDER=mistral` | — | Server-only, for `api.eu.mistral.ai`. |
 | `MISTRAL_MODEL` | no | `mistral-small-latest` | Any Mistral model slug. |

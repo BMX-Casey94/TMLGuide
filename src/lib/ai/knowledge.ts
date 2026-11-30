@@ -1756,6 +1756,34 @@ export function hasPriceIntent(question: string): boolean {
 }
 
 /**
+ * The editions a question names, in the order it names them.
+ *
+ * Exposed as a list rather than only as a single verdict so a caller can tell "the
+ * question compares Belgium and Brasil" from "the question corrects itself and
+ * really means Belgium". Order is the order of first mention, which is what makes
+ * "That's for Winter, we were talking about Belgium" distinguishable from the
+ * reverse.
+ */
+export function namedEditions(question: string): Edition[] {
+  const lower = question.toLowerCase();
+  const found: Array<{ edition: Edition; at: number }> = [];
+
+  const patterns: ReadonlyArray<{ edition: Edition; pattern: RegExp }> = [
+    { edition: "belgium", pattern: /\bbelgium\b|\bboom\b|\bdreamville\b|\bdeschorre\b|\bde schorre\b|\bbelgian\b/ },
+    { edition: "winter", pattern: /\bwinter\b|\balpe\b|\bhuez\b|\bski(?:ing)?\b/ },
+    { edition: "brasil", pattern: /\bbrasil\b|\bbrazil\b|\bit[uú]\b|\bmaeda\b|\breais\b|\bs[aã]o paulo\b/ },
+  ];
+
+  for (const { edition, pattern } of patterns) {
+    const match = pattern.exec(lower);
+    if (match === null) continue;
+    found.push({ edition, at: match.index });
+  }
+
+  return found.sort((left, right) => left.at - right.at).map((entry) => entry.edition);
+}
+
+/**
  * The edition a question names, or "all" when it names none or names several.
  *
  * The reader's filter defaults to "all editions", and with no inference a question
@@ -1768,11 +1796,7 @@ export function hasPriceIntent(question: string): boolean {
  * impossible to answer.
  */
 export function inferEdition(question: string): Edition {
-  const lower = question.toLowerCase();
-  const named: Edition[] = [];
-  if (/\bbelgium\b|\bboom\b|\bdreamville\b|\bdeschorre\b|\bde schorre\b|\bbelgian\b/.test(lower)) named.push("belgium");
-  if (/\bwinter\b|\balpe\b|\bhuez\b|\bski(?:ing)?\b/.test(lower)) named.push("winter");
-  if (/\bbrasil\b|\bbrazil\b|\bmaeda\b|\breais\b|\bs[aã]o paulo\b/.test(lower)) named.push("brasil");
+  const named = namedEditions(question);
   return named.length === 1 ? (named[0] ?? "all") : "all";
 }
 

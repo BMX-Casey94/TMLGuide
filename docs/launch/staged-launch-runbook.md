@@ -21,7 +21,7 @@ them, but the feature they configure will be silently absent or degraded.
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | The canonical origin. Every canonical tag, `og:url`, sitemap entry and JSON-LD URL is built from it. | Production falls back to `http://localhost:3000` and logs one line at build time. Every canonical is then wrong, which is worse than not launching. |
 | `OPENROUTER_API_KEY` | The "Ask the guide" provider key. | `/api/ask` answers `503` with copy that points the reader at the verified pages. Nothing breaks; the feature is off. |
-| `OPENROUTER_MODEL` | The OpenRouter slug to call. | Defaults to `google/gemini-3.1-flash-lite-preview`. Set it explicitly so a provider-side deprecation is a decision rather than a surprise. |
+| `OPENROUTER_MODEL` | The OpenRouter slug to call. | Defaults to `google/gemini-2.5-flash`. Set it explicitly so a provider-side deprecation is a decision rather than a surprise. |
 | `UPSTASH_REDIS_REST_URL` | Shared Redis for rate limiting **and** the AI spend ledger. | Both fall back to a per-instance in-memory counter. With more than one instance that multiplies the effective limits, and the spend cap becomes an alert rather than a cap. **Do not launch without this.** |
 | `UPSTASH_REDIS_REST_TOKEN` | Credential for the above. | As above. |
 | `RATE_LIMIT_IP_SALT` | Salt applied before a client IP is hashed into a rate-limit key. 32+ characters of random data. | Digests are unsalted, so a stored key can be matched against a list of guessed addresses. |

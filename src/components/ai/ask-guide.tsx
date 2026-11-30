@@ -52,8 +52,8 @@ import type { Edition } from "@/lib/ai/knowledge";
 import { TurnstileWidget } from "./turnstile-widget";
 import "./ai.css";
 
-/** The response contract from `POST /api/ask`. */
-interface AskCitation {
+/** One citation as the panel renders it, from `POST /api/ask`. */
+export interface AskCitation {
   readonly index: number;
   readonly sourceUrl: string;
   readonly sourceTitle: string;
@@ -61,7 +61,8 @@ interface AskCitation {
   readonly live: boolean;
 }
 
-interface AskAnswer {
+/** The response contract, exported so a test can build one without duplicating it. */
+export interface AskAnswer {
   readonly answer: string;
   readonly citations: readonly AskCitation[];
   readonly lastVerified: string | null;
@@ -73,6 +74,19 @@ export const MAX_QUESTION_LENGTH = 500;
 
 /** Matches `MIN_QUESTION_CHARS` in `src/lib/ai/prompt.ts`, which the route enforces. */
 const MIN_QUESTION_LENGTH = 3;
+
+/**
+ * How many prior messages are sent as context.
+ *
+ * The route's schema caps `history` at six array elements, so this is six messages
+ * — up to three exchanges — not six exchanges. Sending the larger number would be
+ * a guaranteed `422` on the third follow-up, which is exactly the moment the
+ * conversation starts to need context.
+ */
+export const MAX_HISTORY_MESSAGES = 6;
+
+/** The per-turn cap the route's schema enforces. */
+export const MAX_HISTORY_TURN_LENGTH = 600;
 
 interface EditionOption {
   readonly value: Edition;
@@ -135,13 +149,75 @@ function answerParagraphs(text: string): string[] {
 
 type TurnStatus = "loading" | "answered" | "refused" | "error";
 
-interface Turn {
+export interface Turn {
   readonly id: number;
   readonly question: string;
   readonly edition: Edition;
   readonly status: TurnStatus;
   readonly answer: AskAnswer | null;
   readonly errorMessage: string | null;
+}
+
+/** One prior message, in the shape `POST /api/ask` accepts. */
+export interface HistoryTurn {
+  readonly role: "user" | "assistant";
+  readonly content: string;
+}
+
+/** Refusal reasons that are about the question, rather than about the service. */
+const CONTENT_REFUSALS: ReadonlySet<string> = new Set([
+  "no-sources",
+  "not-published",
+  "out-of-scope",
+  "prompt-injection",
+]);
+
+/**
+ * The prior turns to send with a new question.
+ *
+ * Rules, each with a reason:
+ *
+ * - A `loading` or `error` turn contributes nothing. It is a placeholder or a
+ *   failed request, and replaying it tells the model the guide said something it
+ *   never said.
+ * - An answered turn contributes the question and the answer, with citation
+ *   markers stripped. Those numbers refer to passages from the earlier call and
+ *   mean nothing in this one; a model that reads "[1]" in its own history may
+ *   reuse it for a different passage.
+ * - A refusal contributes the question and the refusal message, but only when the
+ *   refusal was about the question (no sources, not published, out of scope, an
+ *   instruction refused). A service refusal — the spend cap, an unconfigured
+ *   deployment, an outage — is not about the question at all, and repeating it in
+ *   the history would invite the model to say the service is down in an answer
+ *   that is otherwise fine.
+ * - Each message is trimmed to the route's cap, and the list keeps the most recent
+ *   {@link MAX_HISTORY_MESSAGES} messages, oldest first.
+ */
+export function buildHistory(turns: readonly Turn[]): HistoryTurn[] {
+  const out: HistoryTurn[] = [];
+
+  for (const turn of turns) {
+    if (turn.status === "loading" || turn.status === "error") continue;
+    if (turn.status === "refused") {
+      const refusal = turn.answer?.refusal ?? null;
+      if (refusal === null || !CONTENT_REFUSALS.has(refusal.reason)) continue;
+    }
+
+    const question = turn.question.trim();
+    if (question.length > 0) {
+      out.push({ role: "user", content: question.slice(0, MAX_HISTORY_TURN_LENGTH) });
+    }
+
+    const answer = turn.answer;
+    if (answer === null) continue;
+    const text =
+      answer.refusal === null ? cleanInlineCitations(answer.answer).trim() : answer.refusal.message.trim();
+    if (text.length > 0) {
+      out.push({ role: "assistant", content: text.slice(0, MAX_HISTORY_TURN_LENGTH) });
+    }
+  }
+
+  return out.slice(-MAX_HISTORY_MESSAGES);
 }
 
 interface AskGuideProps {
@@ -188,6 +264,13 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
     stuck on "Reading the guide" for ever. This ref is written before any await.
   */
   const busyRef = useRef(false);
+  /*
+    The thread as it stood at the last commit. `ask` is a callback that deliberately
+    does not depend on `turns` — it would be rebuilt on every render, and a keyboard
+    handler reads the latest `ask` — so the prior turns for a question are read from
+    here. A user event always fires after commit, so this is current when it matters.
+  */
+  const turnsRef = useRef<readonly Turn[]>([]);
 
   const fieldId = useId();
   const headingId = useId();
@@ -255,6 +338,7 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
     moment the thread actually grew. Reduced motion turns the glide into a jump.
   */
   useEffect(() => {
+    turnsRef.current = turns;
     const node = viewportRef.current;
     if (node === null) return;
     const reduceMotion =
@@ -334,6 +418,12 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
       const controller = new AbortController();
       requestRef.current = controller;
 
+      /*
+        The prior turns for this question, from the thread as it stood before this
+        question was appended.
+      */
+      const history = buildHistory(turnsRef.current);
+
       try {
         const response = await fetch("/api/ask", {
           method: "POST",
@@ -341,6 +431,7 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
           body: JSON.stringify({
             question: asked,
             edition: scope,
+            ...(history.length === 0 ? {} : { history }),
             ...(token === null ? {} : { turnstileToken: token }),
           }),
           signal: controller.signal,

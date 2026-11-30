@@ -14,7 +14,19 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AskGuide, EDITION_OPTIONS, MAX_QUESTION_LENGTH, STARTER_QUESTIONS, formatCheckedDate, refusalLabel } from "./ask-guide";
+import {
+  AskGuide,
+  EDITION_OPTIONS,
+  MAX_HISTORY_MESSAGES,
+  MAX_HISTORY_TURN_LENGTH,
+  MAX_QUESTION_LENGTH,
+  STARTER_QUESTIONS,
+  buildHistory,
+  formatCheckedDate,
+  refusalLabel,
+  type AskAnswer,
+  type Turn,
+} from "./ask-guide";
 
 const ANSWER = {
   answer: "A day pass is €144 in the pre-sale and €159 in the WorldWide Ticket Sale [1].",
@@ -159,7 +171,7 @@ describe("asking a question", () => {
     expect(composer()).toHaveValue("");
   });
 
-  it("posts the question and the edition, and renders the answer as text", async () => {
+  it("posts the question, the edition and no history on the first turn", async () => {
     const fetchSpy = mockFetch({ body: ANSWER });
     render(<AskGuide />);
 
@@ -171,11 +183,64 @@ describe("asking a question", () => {
     expect(await screen.findByText(/€144 in the pre-sale/)).toBeInTheDocument();
 
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({
-      question: "How much is a day pass?",
-      edition: "belgium",
-    });
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ question: "How much is a day pass?", edition: "belgium" });
+    expect("history" in body).toBe(false);
     expect(init.method).toBe("POST");
+  });
+
+  it("sends the settled prior turns as history on a follow-up", async () => {
+    const fetchSpy = mockFetch({ body: ANSWER });
+    render(<AskGuide />);
+
+    sendQuestion("How much is a day pass?");
+    await screen.findByText(/€144 in the pre-sale/);
+
+    sendQuestion("Which day is it?");
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+
+    const [, init] = fetchSpy.mock.calls[1] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as { question: string; history?: unknown };
+    expect(body.question).toBe("Which day is it?");
+    expect(body.history).toEqual([
+      { role: "user", content: "How much is a day pass?" },
+      // Citation markers are stripped: [1] referred to the previous call's passages.
+      { role: "assistant", content: "A day pass is €144 in the pre-sale and €159 in the WorldWide Ticket Sale." },
+    ]);
+  });
+
+  it("keeps history to the most recent messages, oldest first", async () => {
+    const fetchSpy = mockFetch({ body: ANSWER });
+    render(<AskGuide />);
+
+    const asked = [
+      "First question about passes?",
+      "Second about DreamVille?",
+      "Third about lockers?",
+      "Fourth about shuttles?",
+    ];
+    for (const [index, question] of asked.entries()) {
+      sendQuestion(question);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(index + 1));
+      // Wait for the answer to settle before the next question, so the turn is history.
+      await waitFor(() =>
+        expect(document.querySelectorAll(".tml-ai-msg--assistant .tml-ai-cites").length).toBe(index + 1),
+      );
+    }
+
+    sendQuestion("And the fifth?");
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(5));
+
+    const [, init] = fetchSpy.mock.calls[4] as unknown as [string, RequestInit];
+    const history =
+      (JSON.parse(String(init.body)) as { history?: Array<{ role: string; content: string }> }).history ?? [];
+    // Four settled exchanges is eight messages; the window keeps the newest six.
+    expect(history).toHaveLength(MAX_HISTORY_MESSAGES);
+    expect(history[0]?.role).toBe("user");
+    expect(history[0]?.content).toBe("Second about DreamVille?");
+    // The oldest exchange has fallen out rather than the newest being truncated.
+    expect(history.map((message) => message.content).join(" ")).not.toContain("First question");
+    expect(history.map((message) => message.content).join(" ")).toContain("Fourth about shuttles?");
   });
 
   it("sends on Enter and keeps Shift+Enter for a new line", async () => {
@@ -544,6 +609,18 @@ describe("starting over", () => {
 });
 
 describe("helpers", () => {
+  function turn(overrides: Partial<Turn> = {}): Turn {
+    return {
+      id: 1,
+      question: "How much is a day pass?",
+      edition: "belgium",
+      status: "answered",
+      answer: ANSWER as AskAnswer,
+      errorMessage: null,
+      ...overrides,
+    };
+  }
+
   it("formats a check date and tolerates a bad value", () => {
     expect(formatCheckedDate("2026-11-18")).toBe("18 Nov 2026");
     expect(formatCheckedDate(null)).toBeNull();
@@ -564,5 +641,69 @@ describe("helpers", () => {
       expect(label.length, reason).toBeGreaterThan(3);
       expect(label.toLowerCase(), reason).not.toBe("error");
     }
+  });
+
+  describe("buildHistory", () => {
+    it("sends the question and the answer, with citation markers stripped", () => {
+      const history = buildHistory([turn()]);
+      expect(history).toEqual([
+        { role: "user", content: "How much is a day pass?" },
+        { role: "assistant", content: "A day pass is €144 in the pre-sale and €159 in the WorldWide Ticket Sale." },
+      ]);
+    });
+
+    it("skips a loading or failed turn entirely, rather than replaying a placeholder", () => {
+      for (const status of ["loading", "error"] as const) {
+        expect(buildHistory([turn({ status, answer: null, errorMessage: "boom" })])).toEqual([]);
+      }
+    });
+
+    it("skips a service refusal, which is not about the question", () => {
+      for (const reason of ["spend-cap", "provider-unavailable", "unconfigured"]) {
+        const history = buildHistory([
+          turn({ status: "refused", answer: { ...ANSWER, answer: "", citations: [], refusal: { reason, message: "x" } } }),
+        ]);
+        expect(history, reason).toEqual([]);
+      }
+    });
+
+    it("keeps a content refusal, so a follow-up can build on what was already ruled out", () => {
+      const history = buildHistory([
+        turn({
+          status: "refused",
+          answer: {
+            ...ANSWER,
+            answer: "",
+            citations: [],
+            refusal: { reason: "not-published", message: "That figure has not been published for 2027." },
+          },
+        }),
+      ]);
+      expect(history).toEqual([
+        { role: "user", content: "How much is a day pass?" },
+        { role: "assistant", content: "That figure has not been published for 2027." },
+      ]);
+    });
+
+    it("caps each message at the route's limit", () => {
+      const long = "x".repeat(2000);
+      for (const message of buildHistory([turn({ question: long })])) {
+        expect(message.content.length).toBeLessThanOrEqual(MAX_HISTORY_TURN_LENGTH);
+      }
+    });
+
+    it("keeps only the most recent messages", () => {
+      const turns = Array.from({ length: 6 }, (_unused, index) =>
+        turn({ id: index + 1, question: `question ${index}` }),
+      );
+      const history = buildHistory(turns);
+      expect(history).toHaveLength(MAX_HISTORY_MESSAGES);
+      expect(history[0]?.content).toBe("question 3");
+      expect(history.at(-1)?.role).toBe("assistant");
+    });
+
+    it("returns nothing for an empty thread", () => {
+      expect(buildHistory([])).toEqual([]);
+    });
   });
 });
