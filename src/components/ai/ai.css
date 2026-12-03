@@ -539,8 +539,28 @@
   text-wrap: pretty;
 }
 
-.tml-ai-msg__para + .tml-ai-msg__para {
+.tml-ai-msg__para + .tml-ai-msg__para,
+.tml-ai-msg__para + .tml-ai-msg__list,
+.tml-ai-msg__list + .tml-ai-msg__para {
   margin-top: 0.7rem;
+}
+
+.tml-ai-msg__list {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tml-ai-msg__list-item {
+  line-height: 1.6;
+}
+
+.tml-ai-msg__bubble strong {
+  font-weight: 600;
+  color: var(--cream);
 }
 
 .tml-ai-msg__verified {

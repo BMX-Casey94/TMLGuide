@@ -49,6 +49,10 @@ import { brasilData } from "@/data/brasil";
 import { partners, resources, whatsappGroups } from "@/data/community";
 import type { EditionId, EditionScope, Source } from "@/data/schemas";
 import { editions, validatedGeneralFaqs as sharedFaqs } from "@/data/shared";
+import {
+  GLOBAL_JOURNEY_ESTIMATE_DISCLAIMER,
+  globalJourneyEstimates,
+} from "@/data/belgium/global-journey-estimates";
 import { FOOD_ESTIMATE_DISCLAIMER, foodEstimates } from "@/data/shared/food-estimates";
 import { winterAddOns } from "@/data/winter/add-ons";
 import { winterFacts } from "@/data/winter/facts";
@@ -80,7 +84,8 @@ export type ChunkKind =
   | "partner"
   | "community-group"
   | "chapter"
-  | "food-estimate";
+  | "food-estimate"
+  | "package-estimate";
 
 export interface KnowledgeChunk {
   /** Stable across builds: `edition:kind:record-id`. Vector rows reference this. */
@@ -301,6 +306,7 @@ const KIND_NOUNS: Readonly<Record<ChunkKind, string>> = {
   "community-group": "community group",
   chapter: "guide chapter",
   "food-estimate": "food drink stall price community estimate",
+  "package-estimate": "global journey travel package ticket price cheapest community estimate",
 };
 
 function chunk(
@@ -1232,6 +1238,28 @@ export function buildKnowledgeBase(): readonly KnowledgeChunk[] {
   */
   chunks.push(...guideChapterChunks(allChapters()));
 
+  for (const estimate of globalJourneyEstimates) {
+    const rangeLine =
+      estimate.maxEur === null
+        ? `Estimated starting price (${estimate.referenceYear} sale): from ${formatEur(estimate.minEur)} per person.`
+        : `Estimated range (${estimate.referenceYear} sale): ${formatEur(estimate.minEur)} to ${formatEur(estimate.maxEur)}.`;
+    chunks.push(
+      chunk(
+        "belgium",
+        "package-estimate",
+        estimate.id,
+        estimate.name,
+        `${estimate.name}. ${GLOBAL_JOURNEY_ESTIMATE_DISCLAIMER} ${rangeLine} ${estimate.summary}`,
+        {
+          url: estimate.source.url,
+          title: estimate.source.title,
+          retrievedOn: estimate.source.checkedOn,
+        },
+        estimate.source.checkedOn,
+      ),
+    );
+  }
+
   chunks.push(...foodEstimateChunks(foodEstimates, FOOD_ESTIMATE_DISCLAIMER));
 
   return chunks;
@@ -1872,6 +1900,7 @@ const KIND_PRIOR: Readonly<Record<ChunkKind, number>> = {
   "community-group": 0.4,
   chapter: 1,
   "food-estimate": 1,
+  "package-estimate": 1.05,
 };
 
 /**

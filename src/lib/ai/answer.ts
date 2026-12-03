@@ -183,7 +183,7 @@ export function stripInvalidCitations(text: string, available: number): string {
         return Number.isInteger(index) && index >= 1 && index <= available;
       });
     return valid.length === 0 ? "" : `[${valid.join(",")}]`;
-  }).replace(/\s+([.,;:])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  }).replace(/[ \t]+([.,;:])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /** Turns a scored record into the passage shape the prompt needs. */

@@ -136,17 +136,7 @@ function isAskAnswer(value: unknown): value is AskAnswer {
 
 /**
  * Splits an answer on blank lines so each block is its own paragraph.
- *
- * A single newline is kept inside a paragraph (the stylesheet preserves it), because a
- * model that lists two figures on consecutive lines means two lines, not one.
  */
-function answerParagraphs(text: string): string[] {
-  return text
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter((block) => block.length > 0);
-}
-
 type TurnStatus = "loading" | "answered" | "refused" | "error";
 
 export interface Turn {
@@ -1065,13 +1055,108 @@ function ChatWelcome({
   );
 }
 
-/** Strip noisy inline `[1]`, `[1], [2], [3]` markers so answers read as clean prose. */
+/** Strip noisy inline `[1]`, `[1], [2], [3]` markers while preserving line breaks. */
 function cleanInlineCitations(text: string): string {
   return text
-    .replace(/\s*\[\d+\](?:\s*,\s*\[\d+\])*/g, "")
-    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/[ \t]*\[\d+\](?:[ \t]*,[ \t]*\[\d+\])*/g, "")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+}
+
+/**
+ * Safely renders basic inline Markdown (`**bold**` and `*italic*`) as React elements.
+ * Never uses `dangerouslySetInnerHTML`, so any HTML tags remain escaped plain text.
+ */
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const pattern = /\*\*([^*]+?)\*\*|\*([^*\n]+?)\*/g;
+  let lastIndex = 0;
+  let key = 0;
+
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      nodes.push(text.slice(lastIndex, start));
+    }
+    if (match[1] !== undefined) {
+      nodes.push(<strong key={`b-${key}`}>{match[1]}</strong>);
+    } else if (match[2] !== undefined) {
+      nodes.push(<em key={`i-${key}`}>{match[2]}</em>);
+    }
+    key += 1;
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+/**
+ * Splits cleaned answer text into structured paragraphs and bullet lists using pure React nodes.
+ */
+function renderAnswerBlocks(text: string): React.ReactNode[] {
+  // Normalise any inline bullet glued after a colon (e.g. "include: * **Pizza:**") onto its own line.
+  const normalised = text.replace(/:\s+([*\-•]\s+\*\*)/g, ":\n$1");
+  const lines = normalised.split(/\r?\n/);
+
+  const blocks: React.ReactNode[] = [];
+  let paraLines: string[] = [];
+  let listItems: string[] = [];
+  let key = 0;
+
+  const flushPara = () => {
+    if (paraLines.length === 0) return;
+    const joined = paraLines.join("\n").trim();
+    if (joined.length > 0) {
+      blocks.push(
+        <p key={`p-${key}`} className="tml-ai-msg__para">
+          {renderInlineMarkdown(joined)}
+        </p>,
+      );
+      key += 1;
+    }
+    paraLines = [];
+  };
+
+  const flushList = () => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`ul-${key}`} className="tml-ai-msg__list">
+        {listItems.map((item, idx) => (
+          <li key={idx} className="tml-ai-msg__list-item">
+            {renderInlineMarkdown(item)}
+          </li>
+        ))}
+      </ul>,
+    );
+    key += 1;
+    listItems = [];
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      flushPara();
+      flushList();
+      continue;
+    }
+
+    const bulletMatch = /^(?:[*\-•]|\d+[.)])\s+(.+)$/.exec(line);
+    if (bulletMatch?.[1] !== undefined) {
+      flushPara();
+      listItems.push(bulletMatch[1].trim());
+    } else {
+      flushList();
+      paraLines.push(line);
+    }
+  }
+
+  flushPara();
+  flushList();
+  return blocks;
 }
 
 /** Deduplicate citations by official URL so the same source page is only shown once. */
@@ -1140,11 +1225,7 @@ function AssistantMessage({ turn, onRetry }: { readonly turn: Turn; readonly onR
       <span className="tml-ai-sr-only">The guide replied: </span>
 
       {refusal === null ? (
-        answerParagraphs(cleanInlineCitations(answer.answer)).map((paragraph, index) => (
-          <p key={index} className="tml-ai-msg__para">
-            {paragraph}
-          </p>
-        ))
+        renderAnswerBlocks(cleanInlineCitations(answer.answer))
       ) : (
         <div className="tml-ai-refusal">
           <p className="tml-ai-refusal__title">{refusalLabel(refusal.reason)}</p>

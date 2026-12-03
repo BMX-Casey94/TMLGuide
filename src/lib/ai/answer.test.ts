@@ -431,14 +431,14 @@ describe("askGuide — LLM query rewrite", () => {
     expect(result.costPence).toBe(3);
   });
 
-  it("retrieves Global Journey chapter & sale window and does not live-fetch Exchange Desk for cheapest Global Journey", () => {
-    const hits = retrievalCoverage("Hello, what is the cheapest global journey ticket that's available?", "all", 8);
-    expect(hits.some((h) => h.chunk.id.startsWith("belgium:chapter:global-journey:"))).toBe(true);
+  it("retrieves Global Journey chapter, 2026 package price estimate & sale window and does not live-fetch Exchange Desk for cheapest Global Journey", () => {
+    const hits = retrievalCoverage("What's the cheapest global journey ticket package I can get hold of?", "all", 8);
+    expect(hits.some((h) => h.chunk.id === "belgium:package-estimate:gj-cheapest-bus-dreamville")).toBe(true);
     expect(hits[0]?.chunk.id).not.toContain("exchange-desk");
     expect(hits[0]?.chunk.id).not.toContain("refunds");
 
     const liveTarget = shouldAttemptLiveFetch(
-      "Hello, what is the cheapest global journey ticket that's available?",
+      "What's the cheapest global journey ticket package I can get hold of?",
       hits,
       true,
     );

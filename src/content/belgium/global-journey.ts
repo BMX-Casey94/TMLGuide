@@ -34,20 +34,20 @@ export const globalJourneyChapter = guideChapterSchema.parse({
     {
       id: "s3",
       title: "Tomorrowland Belgium — Global Journey packages, 2027 line-up",
-      url: "https://belgium.tomorrowland.com/en/passes-packages/global-journey/",
-      checkedOn: "2026-11-18",
+      url: "https://belgium.tomorrowland.com/en/tickets/global-journey/",
+      checkedOn: "2026-12-03",
     },
     {
       id: "s4",
       title: "Tomorrowland — flight packages",
-      url: "https://belgium.tomorrowland.com/en/passes-packages/travel-packages/flight-packages/",
-      checkedOn: "2026-11-18",
+      url: "https://belgium.tomorrowland.com/en/tickets/global-journey/flight-packages/",
+      checkedOn: "2026-12-03",
     },
     {
       id: "s5",
       title: "Tomorrowland — hotel packages",
-      url: "https://belgium.tomorrowland.com/en/passes-packages/travel-packages/hotel-packages/",
-      checkedOn: "2026-11-18",
+      url: "https://belgium.tomorrowland.com/en/tickets/global-journey/hotel-packages/",
+      checkedOn: "2026-12-03",
     },
     {
       id: "s6",
