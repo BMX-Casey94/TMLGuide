@@ -318,7 +318,11 @@ describe("htmlToText", () => {
   });
 
   it("decodes the entities that appear in real pages", () => {
-    expect(htmlToText("<p>Fish &amp; chips &pound;5 &quot;quoted&quot;</p>")).toContain("Fish & chips");
+    expect(htmlToText("<p>Fish &amp; chips &pound;5 &quot;quoted&quot;</p>")).toContain("Fish & chips £5 \"quoted\"");
+    expect(
+      htmlToText("Can I resell my tickets at the online Exchange Desk? &ndash; TOMORROWLAND BELGIUM"),
+    ).toBe("Can I resell my tickets at the online Exchange Desk? – TOMORROWLAND BELGIUM");
+    expect(htmlToText("&euro;144 &mdash; &#x2013; &hellip;")).toBe("€144 — – …");
   });
 });
 

@@ -333,6 +333,29 @@ const STRIP_ELEMENTS = /<(script|style|noscript|svg|iframe|template|nav|footer|h
  * tags become nothing, so a figure split by `<em>` stays one figure rather than
  * becoming "€1 44", which is a different number.
  */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  euro: "€",
+  pound: "£",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  middot: "·",
+  bull: "•",
+};
+
 export function htmlToText(html: string): string {
   const withoutHidden = html
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -341,12 +364,11 @@ export function htmlToText(html: string): string {
 
   return withoutHidden
     .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&([a-z]+);/gi, (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match)
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => {
+      const value = Number.parseInt(hex, 16);
+      return Number.isFinite(value) && value > 31 && value < 0x110000 ? String.fromCodePoint(value) : " ";
+    })
     .replace(/&#(\d+);/g, (_match, code: string) => {
       const value = Number.parseInt(code, 10);
       return Number.isFinite(value) && value > 31 && value < 0x110000 ? String.fromCodePoint(value) : " ";

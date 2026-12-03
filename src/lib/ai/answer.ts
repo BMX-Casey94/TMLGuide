@@ -563,6 +563,10 @@ export function inferEditionFromContext(
 const PRICE_QUESTION_PATTERN =
   /\b(?:price|prices|pricing|cost|costs|cheapest|expensive|how\s+much|compare|fee|fees|rate|rates)\b/i;
 const CURRENCY_PRESENT_PATTERN = /(?:€|R\$|£|\bpearls?\b)/i;
+const RESALE_QUESTION_PATTERN =
+  /\b(?:resell|resale|exchange\s+desk|refund|cancel|cancellation|scam|ticketswap|viagogo|stubhub)\b/i;
+const RESALE_SOURCE_PATTERN = /exchange[- ]desk|resell|refund/i;
+const ZENDESK_URL_PATTERN = /^https:\/\/(?:faq\.tomorrowland|tomorrowlandbrasil\.zendesk)\./i;
 
 export function shouldAttemptLiveFetch(
   question: string,
@@ -575,14 +579,31 @@ export function shouldAttemptLiveFetch(
   if (best === undefined) return null;
 
   const isWeakMatch = best.score < LIVE_FETCH_SCORE_CEILING;
+  const isPriceQuestion = PRICE_QUESTION_PATTERN.test(question);
   const asksForPriceWithoutPriceData =
-    PRICE_QUESTION_PATTERN.test(question) &&
+    isPriceQuestion &&
     !candidates.slice(0, 3).some((c) => CURRENCY_PRESENT_PATTERN.test(c.chunk.content));
 
   if (!isWeakMatch && !asksForPriceWithoutPriceData) return null;
 
-  const permitted = candidates.slice(0, 5).find((c) => permittedTarget(c.chunk.sourceUrl) !== null);
-  return permitted ?? null;
+  const isResaleQuestion = RESALE_QUESTION_PATTERN.test(question);
+  const eligible = candidates
+    .slice(0, 8)
+    .filter((c) => permittedTarget(c.chunk.sourceUrl) !== null)
+    .filter((c) => {
+      if (isResaleQuestion) return true;
+      return !RESALE_SOURCE_PATTERN.test(`${c.chunk.sourceUrl} ${c.chunk.sourceTitle}`);
+    });
+
+  if (eligible.length === 0) return null;
+
+  if (isPriceQuestion) {
+    // Prefer official Tomorrowland product/passes/tickets pages over Zendesk FAQ articles.
+    const officialProductPage = eligible.find((c) => !ZENDESK_URL_PATTERN.test(c.chunk.sourceUrl));
+    if (officialProductPage !== undefined) return officialProductPage;
+  }
+
+  return eligible[0] ?? null;
 }
 
 /** Formats a citation line for the refusal copy, so a refusal still links out. */

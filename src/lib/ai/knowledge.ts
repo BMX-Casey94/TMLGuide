@@ -685,10 +685,6 @@ export function foodEstimateChunks(
   return chunks;
 }
 
-function isFoodChapter(chapter: GuideChapter): boolean {
-  return chapter.slug === "food" || chapter.slug.startsWith("food-");
-}
-
 function editionForChapter(edition: GuideChapter["edition"]): Edition {
   switch (edition) {
     case "belgium":
@@ -792,18 +788,17 @@ function primarySource(chapter: GuideChapter, ids: readonly string[]): { url: st
 }
 
 /**
- * Indexes food-and-drink chapters from the guide registry.
+ * Indexes all guide chapters from the guide registry.
  *
- * One path, the registry, rather than a direct import of each chapter file:
- * a Winter or Brasil food chapter is picked up when it is added to its edition
- * index, and a chapter that is not registered is not indexed. Chunk ids are
- * `edition:chapter:slug:heading-id`, with the lead called `overview`.
+ * `data` blocks are skipped by `blockToProse` so structured records from `src/data/**`
+ * are not duplicated; every chapter's guide prose, package overviews, "not published"
+ * notes, operating rules, and official source links are indexed per section.
+ * Chunk ids are `edition:chapter:slug:heading-id`, with the lead called `overview`.
  */
-function foodGuideChapterChunks(chapters: readonly GuideChapter[]): KnowledgeChunk[] {
+function guideChapterChunks(chapters: readonly GuideChapter[]): KnowledgeChunk[] {
   const chunks: KnowledgeChunk[] = [];
 
   for (const chapter of chapters) {
-    if (!isFoodChapter(chapter)) continue;
     const edition = editionForChapter(chapter.edition);
 
     for (const section of foodSections(chapter)) {
@@ -1235,7 +1230,7 @@ export function buildKnowledgeBase(): readonly KnowledgeChunk[] {
     Food and drink prose, from the guide registry. Pearls, the cup deposit and
     what a reader may carry in live in the chapter, not in a price table.
   */
-  chunks.push(...foodGuideChapterChunks(allChapters()));
+  chunks.push(...guideChapterChunks(allChapters()));
 
   chunks.push(...foodEstimateChunks(foodEstimates, FOOD_ESTIMATE_DISCLAIMER));
 
@@ -1445,7 +1440,7 @@ const SYNONYM_GROUPS: readonly (readonly string[])[] = [
   ["camping", "dreamville", "campsite", "camp"],
   ["accommodation", "lodging", "sleep", "stay", "hotel", "tent"],
   ["pearl", "cashless", "topup"],
-  ["price", "cost", "expensive", "cheap", "pay"],
+  ["price", "cost", "expensive", "cheap", "cheaper", "cheapest", "pay"],
   ["refund", "cancel", "cancellation", "reimburs"],
   ["resale", "resell", "secondari", "scam", "scammer", "fraud"],
   ["shuttle", "bus", "coach", "transfer"],
@@ -1504,6 +1499,7 @@ export function stem(token: string): string {
 export function tokenise(text: string): string[] {
   const normalised = text
     .toLowerCase()
+    .replace(/\bnot\s+available\b/g, " unavailable ")
     .replace(/r\$\s?([\d.,]+)/g, (_match, digits: string) => ` brl${digits.replace(/[.,]/g, "")} `)
     .replace(/€\s?([\d.,]+)/g, (_match, digits: string) => ` eur${digits.replace(/[.,]/g, "")} `)
     .replace(/£\s?([\d.,]+)/g, (_match, digits: string) => ` gbp${digits.replace(/[.,]/g, "")} `)

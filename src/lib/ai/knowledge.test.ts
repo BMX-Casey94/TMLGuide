@@ -216,11 +216,10 @@ function foodEstimate(overrides: Partial<FoodEstimateRecord> = {}): FoodEstimate
 describe("food and drink chapters", () => {
   const FOOD = CHUNKS.filter((chunk) => chunk.kind === "chapter");
 
-  it("indexes every food chapter the registry publishes, and no other chapter", () => {
-    const published = allChapters().filter(
-      (chapter) => chapter.slug === "food" || chapter.slug.startsWith("food-"),
-    );
+  it("indexes every guide chapter the registry publishes, including food and Global Journey", () => {
+    const published = allChapters();
     expect(published.map((chapter) => `${chapter.edition}/${chapter.slug}`)).toContain("belgium/food-drinks");
+    expect(published.map((chapter) => `${chapter.edition}/${chapter.slug}`)).toContain("belgium/global-journey");
 
     const prefixes = published.map((chapter) => {
       const edition = chapter.edition === "general" ? "all" : chapter.edition;

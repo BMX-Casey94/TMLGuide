@@ -430,6 +430,23 @@ describe("askGuide — LLM query rewrite", () => {
     expect(provider.calls).toHaveLength(2);
     expect(result.costPence).toBe(3);
   });
+
+  it("retrieves Global Journey chapter & sale window and does not live-fetch Exchange Desk for cheapest Global Journey", () => {
+    const hits = retrievalCoverage("Hello, what is the cheapest global journey ticket that's available?", "all", 8);
+    expect(hits.some((h) => h.chunk.id.startsWith("belgium:chapter:global-journey:"))).toBe(true);
+    expect(hits[0]?.chunk.id).not.toContain("exchange-desk");
+    expect(hits[0]?.chunk.id).not.toContain("refunds");
+
+    const liveTarget = shouldAttemptLiveFetch(
+      "Hello, what is the cheapest global journey ticket that's available?",
+      hits,
+      true,
+    );
+    if (liveTarget !== null) {
+      expect(liveTarget.chunk.sourceUrl).not.toContain("Exchange-Desk");
+      expect(liveTarget.chunk.sourceUrl).toContain("tomorrowland.com");
+    }
+  });
 });
 
 describe("askGuide — vectors", () => {
