@@ -791,6 +791,7 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
     if (reservation.code === "spend-cap") {
       return refuse("spend-cap", REFUSAL_COPY.spendCap);
     }
+    console.warn(`[ask] Spend ledger unavailable: ${reservation.detail}`, { requestId: options.requestId });
     // A ledger that cannot be reached must not silently become unlimited spend.
     return refuse("provider-unavailable", REFUSAL_COPY.providerUnavailable);
   }
@@ -812,6 +813,11 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
     if (completion.code === "unconfigured") {
       return refuse("unconfigured", REFUSAL_COPY.unconfigured);
     }
+    console.warn(`[ask] Provider failed (${completion.code}): ${completion.detail}`, {
+      requestId: options.requestId,
+      provider: completion.provider,
+      model: completion.model,
+    });
     if (completion.code === "content-filtered") {
       return refuse("provider-unavailable", REFUSAL_COPY.providerUnavailable);
     }
@@ -823,6 +829,9 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
   // 6. Validate before display.
   const validation = validateAnswer({ answer: completion.text, passages: trimmed, edition });
   if (!validation.ok) {
+    console.warn(`[ask] Answer failed validation (${validation.reason}): ${validation.detail}`, {
+      requestId: options.requestId,
+    });
     return {
       ...refuse(
         validation.reason === "invented-price" || validation.reason === "wrong-currency"
