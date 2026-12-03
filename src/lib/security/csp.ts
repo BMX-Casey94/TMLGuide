@@ -470,6 +470,7 @@ export function buildSecurityHeaders({
   scriptHashes,
   connectSrc,
   turnstile,
+  allowInlineScripts,
 }: SecurityHeaderOptions): Record<string, string> {
   const headers: Record<string, string> = {
     [CSP_HEADER]: buildCspHeader({
@@ -480,6 +481,7 @@ export function buildSecurityHeaders({
       scriptHashes,
       connectSrc,
       turnstile: turnstile === true,
+      allowInlineScripts: allowInlineScripts === true,
     }),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",

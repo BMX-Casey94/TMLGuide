@@ -388,11 +388,47 @@ describe("askGuide — live fetch", () => {
         retrieveImpl: (query, options) => (options?.minScore === 0 ? [weak] : []),
         fetchImpl: fetchImpl as unknown as typeof import("./live-fetch").fetchExcerpt,
         allowLiveFetch: true,
+        allowQueryRewrite: false,
       },
     );
 
     expect(result.refusal?.reason).toBe("no-sources");
     expect(provider.calls).toHaveLength(0);
+  });
+});
+
+describe("askGuide — LLM query rewrite", () => {
+  it("rewrites a conversational query when lexical retrieval misses, then answers from verified passages", async () => {
+    let callCount = 0;
+    const provider = stubProvider(() => {
+      callCount += 1;
+      if (callCount === 1) {
+        return {
+          ok: true as const,
+          text: "Tomorrowland Belgium 2027 day pass price",
+          provider: "openrouter" as const,
+          model: "stub-model",
+          finishReason: "stop",
+          usage: { inputTokens: 80, outputTokens: 10, costPence: 1, latencyMs: 5 },
+        };
+      }
+      return answered("A Belgium 2027 day pass is €144 in the pre-sale [1].");
+    });
+
+    const result = await askGuide(
+      { question: "What does a single-day wristband set you back in Boom?", edition: "belgium", requestId: "r-rw" },
+      {
+        provider,
+        ledger: new InMemorySpendLedger({ capPence: 10_000 }),
+        allowLiveFetch: false,
+        allowQueryRewrite: true,
+      },
+    );
+
+    expect(result.refusal).toBeNull();
+    expect(result.answer).toContain("€144");
+    expect(provider.calls).toHaveLength(2);
+    expect(result.costPence).toBe(3);
   });
 });
 

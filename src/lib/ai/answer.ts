@@ -43,6 +43,8 @@ import {
   type SuppliedPassage,
   MAX_HISTORY_TURN_CHARS,
   buildMessages,
+  buildQueryRewriteMessages,
+  isOutOfScope,
   preCheck,
   trimHistoryWindow,
   validateAnswer,
@@ -95,6 +97,8 @@ export interface AskDeps {
   readonly fetchImpl?: typeof fetchExcerpt;
   /** Whether a live read may be attempted. Defaults to true. */
   readonly allowLiveFetch?: boolean;
+  /** Whether an LLM query rewrite may be attempted on weak or empty lexical matches. Defaults to true. */
+  readonly allowQueryRewrite?: boolean;
   readonly now?: () => Date;
 }
 
@@ -122,6 +126,16 @@ export interface AskOptions {
  * and one allow-listed page is the only permitted way to answer.
  */
 export const LIVE_FETCH_SCORE_CEILING = 6;
+
+/**
+ * Number of verified passages handed to the model for answer synthesis.
+ * Wider than `DEFAULT_TOP_K` (6) so the LLM can connect related facts across
+ * records while `trimPassages` still enforces `MAX_CONTEXT_TOKENS`.
+ */
+export const ANSWER_TOP_K = 8;
+
+/** Output token cap for the lightweight LLM query-rewrite step. */
+export const QUERY_REWRITE_MAX_TOKENS = 120;
 
 /** Longest context passed to the model, in tokens. Above this, passages are dropped. */
 export const MAX_CONTEXT_TOKENS = 6000;
@@ -568,6 +582,77 @@ export function formatSourcesHint(chunks: readonly KnowledgeChunk[]): string {
     .join("; ");
 }
 
+/** Merges two ranked passage lists, keeping the higher score per chunk id. */
+function mergeScoredChunks(
+  primary: readonly ScoredChunk[],
+  secondary: readonly ScoredChunk[],
+  limit: number,
+): ScoredChunk[] {
+  const byId = new Map<string, ScoredChunk>();
+  for (const hit of [...primary, ...secondary]) {
+    const existing = byId.get(hit.chunk.id);
+    if (existing === undefined || hit.score > existing.score) {
+      byId.set(hit.chunk.id, hit);
+    }
+  }
+  return [...byId.values()]
+    .sort((left, right) => {
+      if (right.score !== left.score) return right.score - left.score;
+      return left.chunk.id.localeCompare(right.chunk.id);
+    })
+    .slice(0, limit);
+}
+
+/**
+ * Uses the LLM to rewrite a conversational or poorly matched question into
+ * TMLGuide search keywords. Budgeted through the spend ledger; fails open to
+ * `null` so a rewrite error never blocks the deterministic pipeline.
+ */
+async function rewriteQueryWithLlm(
+  question: string,
+  edition: Edition,
+  history: readonly ConversationTurn[],
+  requestId: string,
+  signal: AbortSignal | undefined,
+  deps: Pick<AskDeps, "provider" | "ledger">,
+): Promise<{ readonly query: string | null; readonly costPence: number }> {
+  const messages = buildQueryRewriteMessages(question, edition, history);
+  const estimatedInput = estimateMessageTokens(messages);
+  const reservationPence = deps.provider.estimateCostPence(estimatedInput, QUERY_REWRITE_MAX_TOKENS);
+
+  const reservation = await deps.ledger.reserve(reservationPence);
+  if (!reservation.ok) return { query: null, costPence: 0 };
+
+  const completion = await deps.provider.complete(
+    {
+      messages,
+      maxOutputTokens: QUERY_REWRITE_MAX_TOKENS,
+      temperature: 0,
+      requestId: `${requestId}:rewrite`,
+    },
+    signal,
+  );
+
+  if (!completion.ok) {
+    await deps.ledger.reconcile(reservation.reservedPence, 0);
+    return { query: null, costPence: 0 };
+  }
+
+  await deps.ledger.reconcile(reservation.reservedPence, completion.usage.costPence);
+
+  const cleaned = completion.text
+    .split(/\r?\n/)[0]
+    ?.replace(/^["'`]+|["'`]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_QUESTION_CHARS);
+
+  return {
+    query: cleaned && cleaned.length >= 3 ? cleaned : null,
+    costPence: completion.usage.costPence,
+  };
+}
+
 /**
  * The pipeline.
  *
@@ -585,22 +670,23 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
     store, the lexical retriever and the live-fetch candidate list must all rank
     the same text or a live read could be judged against a different question.
   */
-  const retrievalQuery = buildRetrievalQuery(question, history);
+  let retrievalQuery = buildRetrievalQuery(question, history);
+  let rewriteCostPence = 0;
 
-  const refuse = (reason: Refusal["reason"], message: string): AskResult => ({
+  const refuse = (reason: Refusal["reason"], message: string, costPence = rewriteCostPence): AskResult => ({
     answer: "",
     citations: [],
     lastVerified: null,
     refusal: { reason, message },
     model: modelName,
     provider: providerName,
-    costPence: 0,
+    costPence,
   });
 
   // 1. Deterministic pre-check.
   const check = preCheck(question);
   if (check.refuse) {
-    return refuse(mapPreCheckReason(check.reason), check.message ?? REFUSAL_COPY.noSources);
+    return refuse(mapPreCheckReason(check.reason), check.message ?? REFUSAL_COPY.noSources, 0);
   }
 
   // 2. Retrieve. pgvector is an improvement on the ranking, never a replacement
@@ -610,12 +696,40 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
   let scored: readonly ScoredChunk[] = [];
 
   if (deps.vectors !== undefined && deps.vectors !== null) {
-    const vectorHits = await deps.vectors.retrieve(retrievalQuery, { edition, limit: DEFAULT_TOP_K });
+    const vectorHits = await deps.vectors.retrieve(retrievalQuery, { edition, limit: ANSWER_TOP_K });
     if (vectorHits !== null && vectorHits.length > 0) scored = vectorHits;
   }
 
   if (scored.length === 0) {
-    scored = retrieveImpl(retrievalQuery, { edition, limit: DEFAULT_TOP_K });
+    scored = retrieveImpl(retrievalQuery, { edition, limit: ANSWER_TOP_K });
+  }
+
+  // 2b. LLM query understanding: when keyword retrieval missed or scored weakly
+  // on an in-scope question, let the LLM translate conversational phrasing and
+  // thread context into TMLGuide search terms and re-retrieve.
+  const allowQueryRewrite = deps.allowQueryRewrite ?? process.env.AI_QUERY_REWRITE !== "off";
+  const topScore = scored[0]?.score ?? 0;
+  if (allowQueryRewrite && !isOutOfScope(question) && (scored.length === 0 || topScore < LIVE_FETCH_SCORE_CEILING)) {
+    const rewritten = await rewriteQueryWithLlm(
+      question,
+      edition,
+      history,
+      options.requestId,
+      options.signal,
+      deps,
+    );
+    rewriteCostPence += rewritten.costPence;
+    if (rewritten.query !== null && rewritten.query.toLowerCase() !== retrievalQuery.toLowerCase()) {
+      retrievalQuery = rewritten.query;
+      const rewrittenHits = retrieveImpl(retrievalQuery, {
+        edition,
+        limit: ANSWER_TOP_K,
+        minCoverage: 0.1,
+      });
+      if (rewrittenHits.length > 0) {
+        scored = mergeScoredChunks(scored, rewrittenHits, ANSWER_TOP_K);
+      }
+    }
   }
 
   /*
@@ -624,7 +738,7 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
     `docs/ai/terms` §6 says a fetch exists for, and a pipeline that fetched only when
     retrieval returned nothing would miss it entirely.
   */
-  const candidates = retrieveImpl(retrievalQuery, { edition, limit: DEFAULT_TOP_K, minScore: 0 });
+  const candidates = retrieveImpl(retrievalQuery, { edition, limit: ANSWER_TOP_K, minScore: 0 });
 
   const passages: SuppliedPassage[] = [];
   let livePassage: SuppliedPassage | null = null;
@@ -718,7 +832,7 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
           ? REFUSAL_COPY.notPublished
           : REFUSAL_COPY.providerUnavailable,
       ),
-      costPence: completion.usage.costPence,
+      costPence: rewriteCostPence + completion.usage.costPence,
     };
   }
 
@@ -743,7 +857,7 @@ export async function askGuide(options: AskOptions, deps: AskDeps): Promise<AskR
     refusal: null,
     model: completion.model,
     provider: completion.provider,
-    costPence: completion.usage.costPence,
+    costPence: rewriteCostPence + completion.usage.costPence,
   };
 }
 

@@ -599,3 +599,12 @@ describe("isDevelopment", () => {
     }
   });
 });
+
+describe("buildSecurityHeaders — allowInlineScripts", () => {
+  it("forwards allowInlineScripts to buildCspHeader so Vercel static shells hydrate", () => {
+    const headers = buildSecurityHeaders({ ...BASE, allowInlineScripts: true });
+    const parsed = parse(headers["Content-Security-Policy"] ?? "");
+    expect(parsed.get("script-src")).toContain("'unsafe-inline'");
+    expect(parsed.get("script-src")).not.toContain(`'nonce-${BASE.nonce}'`);
+  });
+});
