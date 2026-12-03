@@ -560,6 +560,10 @@ export function inferEditionFromContext(
  * with no candidate at all gets no fetch, because there is nothing to tell us
  * which page to read, and guessing a URL is how a fetcher becomes a crawler.
  */
+const PRICE_QUESTION_PATTERN =
+  /\b(?:price|prices|pricing|cost|costs|cheapest|expensive|how\s+much|compare|fee|fees|rate|rates)\b/i;
+const CURRENCY_PRESENT_PATTERN = /(?:€|R\$|£|\bpearls?\b)/i;
+
 export function shouldAttemptLiveFetch(
   question: string,
   candidates: readonly ScoredChunk[],
@@ -569,9 +573,16 @@ export function shouldAttemptLiveFetch(
   if (question.trim().length < 12) return null;
   const best = candidates[0];
   if (best === undefined) return null;
-  if (best.score >= LIVE_FETCH_SCORE_CEILING) return null;
-  if (permittedTarget(best.chunk.sourceUrl) === null) return null;
-  return best;
+
+  const isWeakMatch = best.score < LIVE_FETCH_SCORE_CEILING;
+  const asksForPriceWithoutPriceData =
+    PRICE_QUESTION_PATTERN.test(question) &&
+    !candidates.slice(0, 3).some((c) => CURRENCY_PRESENT_PATTERN.test(c.chunk.content));
+
+  if (!isWeakMatch && !asksForPriceWithoutPriceData) return null;
+
+  const permitted = candidates.slice(0, 5).find((c) => permittedTarget(c.chunk.sourceUrl) !== null);
+  return permitted ?? null;
 }
 
 /** Formats a citation line for the refusal copy, so a refusal still links out. */

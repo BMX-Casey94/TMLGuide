@@ -84,8 +84,8 @@ export const FETCH_TIMEOUT_MS = 4000;
 export const MAX_BYTES = 256 * 1024;
 export const MAX_REDIRECTS = 2;
 
-/** Longest excerpt passed to the model, in characters. About 200 words. */
-export const MAX_EXCERPT_CHARS = 1400;
+/** Longest excerpt passed to the model, in characters. Enough to include pricing and details past hero intros. */
+export const MAX_EXCERPT_CHARS = 4000;
 
 /**
  * True when a pathname is denied on any host.
