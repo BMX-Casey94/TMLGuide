@@ -370,7 +370,7 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
       const recognition = new Ctor();
       recognition.lang = "en-GB";
       recognition.interimResults = true;
-      recognition.continuous = false;
+      recognition.continuous = true;
 
       const existing = question.trim();
       speechPrefixRef.current = existing.length > 0 ? `${existing} ` : "";
@@ -381,7 +381,9 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
           const item = event.results[i]?.[0]?.transcript;
           if (item) parts.push(item);
         }
-        const combined = `${speechPrefixRef.current}${parts.join(" ").trim()}`.slice(0, MAX_QUESTION_LENGTH);
+        const transcript = parts.join(" ").replace(/\s+/g, " ").trim();
+        if (transcript.length === 0) return;
+        const combined = `${speechPrefixRef.current}${transcript}`.slice(0, MAX_QUESTION_LENGTH);
         setQuestion(combined);
         setFieldError(null);
       };
@@ -391,7 +393,13 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
         setListening(false);
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           setFieldError("Microphone access was denied. Allow microphone permission in your browser settings to dictate.");
-        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        } else if (event.error === "audio-capture") {
+          setFieldError("No microphone was detected. Check that your microphone is connected and selected in your browser.");
+        } else if (event.error === "no-speech") {
+          setFieldError("No speech was detected. Check your microphone input and try again.");
+        } else if (event.error === "network") {
+          setFieldError("Voice input could not reach your browser's speech recognition service. Try again or type your question.");
+        } else if (event.error !== "aborted") {
           setFieldError("Could not capture speech. Please try again or type your question.");
         }
       };
