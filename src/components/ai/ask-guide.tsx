@@ -272,37 +272,14 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
   */
   const turnsRef = useRef<readonly Turn[]>([]);
 
-  // Speech-to-text (Web Speech API). Detected after mount to keep SSR and hydration identical.
-  interface SpeechRecognitionResultItem {
-    readonly transcript: string;
-  }
-  interface SpeechRecognitionResultEntry {
-    readonly isFinal: boolean;
-    readonly 0: SpeechRecognitionResultItem;
-  }
-  interface SpeechRecognitionEventLike {
-    readonly results: ArrayLike<SpeechRecognitionResultEntry>;
-  }
-  interface SpeechRecognitionErrorEventLike {
-    readonly error: string;
-  }
-  interface SpeechRecognitionLike {
-    lang: string;
-    interimResults: boolean;
-    continuous: boolean;
-    onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-    onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-    onend: (() => void) | null;
-    start(): void;
-    stop(): void;
-    abort(): void;
-  }
-  type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
+  // Speech-to-text via MediaRecorder + POST /api/transcribe (works across Chrome, Brave, Edge, Firefox, Safari).
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const speechPrefixRef = useRef("");
+  const [transcribing, setTranscribing] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fieldId = useId();
   const headingId = useId();
@@ -325,101 +302,171 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
   const editionLabel =
     EDITION_OPTIONS.find((option) => option.value === edition)?.label ?? DEFAULT_EDITION_LABEL;
 
+  const releaseRecorder = useCallback(() => {
+    if (recordTimerRef.current !== null) {
+      clearTimeout(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    const stream = streamRef.current;
+    if (stream !== null) {
+      for (const track of stream.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    recorderRef.current = null;
+  }, []);
+
   // A request in flight is cancelled if the reader navigates away.
   useEffect(() => {
-    const win = window as unknown as {
-      SpeechRecognition?: SpeechRecognitionCtor;
-      webkitSpeechRecognition?: SpeechRecognitionCtor;
-    };
-    if (typeof (win.SpeechRecognition ?? win.webkitSpeechRecognition) === "function") {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.mediaDevices?.getUserMedia === "function" &&
+      typeof MediaRecorder === "function"
+    ) {
       setSpeechSupported(true);
     }
     return () => {
       requestRef.current?.abort();
-      recognitionRef.current?.abort();
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        try {
+          recorderRef.current.stop();
+        } catch {
+          // Ignore.
+        }
+      }
+      releaseRecorder();
     };
-  }, []);
+  }, [releaseRecorder]);
 
   const stopListening = useCallback(() => {
-    const recognition = recognitionRef.current;
-    if (recognition !== null) {
-      recognitionRef.current = null;
+    const recorder = recorderRef.current;
+    if (recorder !== null && recorder.state !== "inactive") {
       try {
-        recognition.stop();
+        recorder.stop();
       } catch {
-        // Already stopped.
+        releaseRecorder();
       }
+    } else {
+      releaseRecorder();
     }
     setListening(false);
-  }, []);
+  }, [releaseRecorder]);
 
-  const toggleListening = useCallback(() => {
+  const toggleListening = useCallback(async () => {
+    if (transcribing) return;
     if (listening) {
       stopListening();
       return;
     }
 
-    const win = window as unknown as {
-      SpeechRecognition?: SpeechRecognitionCtor;
-      webkitSpeechRecognition?: SpeechRecognitionCtor;
-    };
-    const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
-    if (typeof Ctor !== "function") return;
-
-    try {
-      const recognition = new Ctor();
-      recognition.lang = "en-GB";
-      recognition.interimResults = true;
-      recognition.continuous = true;
-
-      const existing = question.trim();
-      speechPrefixRef.current = existing.length > 0 ? `${existing} ` : "";
-
-      recognition.onresult = (event) => {
-        const parts: string[] = [];
-        for (let i = 0; i < event.results.length; i += 1) {
-          const item = event.results[i]?.[0]?.transcript;
-          if (item) parts.push(item);
-        }
-        const transcript = parts.join(" ").replace(/\s+/g, " ").trim();
-        if (transcript.length === 0) return;
-        const combined = `${speechPrefixRef.current}${transcript}`.slice(0, MAX_QUESTION_LENGTH);
-        setQuestion(combined);
-        setFieldError(null);
-      };
-
-      recognition.onerror = (event) => {
-        recognitionRef.current = null;
-        setListening(false);
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setFieldError("Microphone access was denied. Allow microphone permission in your browser settings to dictate.");
-        } else if (event.error === "audio-capture") {
-          setFieldError("No microphone was detected. Check that your microphone is connected and selected in your browser.");
-        } else if (event.error === "no-speech") {
-          setFieldError("No speech was detected. Check your microphone input and try again.");
-        } else if (event.error === "network") {
-          setFieldError("Voice input could not reach your browser's speech recognition service. Try again or type your question.");
-        } else if (event.error !== "aborted") {
-          setFieldError("Could not capture speech. Please try again or type your question.");
-        }
-      };
-
-      recognition.onend = () => {
-        recognitionRef.current = null;
-        setListening(false);
-        inputRef.current?.focus();
-      };
-
-      recognitionRef.current = recognition;
-      setFieldError(null);
-      setListening(true);
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
-      setListening(false);
-      setFieldError("Could not start voice input. Please try again or type your question.");
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.mediaDevices?.getUserMedia !== "function" ||
+      typeof MediaRecorder !== "function"
+    ) {
+      return;
     }
-  }, [listening, question, stopListening]);
+
+    setFieldError(null);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setFieldError("Microphone access was denied. Allow microphone permission in your browser settings to dictate.");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setFieldError("No microphone was detected. Check that a microphone is connected and enabled.");
+      } else {
+        setFieldError("Could not access the microphone. Please try again or type your question.");
+      }
+      return;
+    }
+
+    const candidates = [
+      { mime: "audio/webm;codecs=opus", format: "webm" as const },
+      { mime: "audio/webm", format: "webm" as const },
+      { mime: "audio/mp4", format: "mp4" as const },
+      { mime: "audio/ogg;codecs=opus", format: "ogg" as const },
+    ];
+    const picked = candidates.find(
+      (c) => typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(c.mime),
+    );
+
+    let recorder: MediaRecorder;
+    try {
+      recorder = picked ? new MediaRecorder(stream, { mimeType: picked.mime }) : new MediaRecorder(stream);
+    } catch {
+      for (const track of stream.getTracks()) track.stop();
+      setFieldError("Your browser could not start audio recording. Please type your question.");
+      return;
+    }
+
+    streamRef.current = stream;
+    recorderRef.current = recorder;
+    chunksRef.current = [];
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
+    };
+
+    recorder.onstop = async () => {
+      const format = picked?.format ?? (recorder.mimeType.includes("mp4") ? "mp4" : recorder.mimeType.includes("ogg") ? "ogg" : "webm");
+      const blob = new Blob(chunksRef.current, { type: recorder.mimeType || `audio/${format}` });
+      chunksRef.current = [];
+      releaseRecorder();
+      setListening(false);
+
+      if (blob.size < 256) return;
+
+      setTranscribing(true);
+      try {
+        const buffer = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        const base64 = btoa(binary);
+
+        const response = await fetch("/api/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ audio: base64, format }),
+        });
+
+        const data = (await response.json().catch(() => null)) as { text?: string; error?: string } | null;
+        if (!response.ok) {
+          setFieldError(data?.error ?? "Could not transcribe audio. Please try again or type your question.");
+          return;
+        }
+
+        const spoken = (data?.text ?? "").trim();
+        if (spoken.length === 0) {
+          setFieldError("No speech was detected in that recording. Please try again.");
+          return;
+        }
+
+        setQuestion((current) => {
+          const existing = current.trim();
+          const combined = existing.length > 0 ? `${existing} ${spoken}` : spoken;
+          return combined.slice(0, MAX_QUESTION_LENGTH);
+        });
+        setFieldError(null);
+        inputRef.current?.focus();
+      } catch {
+        setFieldError("Could not transcribe audio. Please try again or type your question.");
+      } finally {
+        setTranscribing(false);
+      }
+    };
+
+    setListening(true);
+    recorder.start();
+    // Auto-stop after 25 seconds to stay well within the upload size cap.
+    recordTimerRef.current = setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, 25_000);
+  }, [listening, releaseRecorder, stopListening, transcribing]);
 
   // Close the custom edition menu on outside click or Escape.
   useEffect(() => {
@@ -788,7 +835,13 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
             rows={2}
             maxLength={MAX_QUESTION_LENGTH}
             value={question}
-            placeholder="Ask about Belgium, Winter or Brasil tickets, DreamVille, dates..."
+            placeholder={
+              listening
+                ? "Recording… click the mic again to transcribe"
+                : transcribing
+                  ? "Transcribing…"
+                  : "Ask about Belgium, Winter or Brasil tickets, DreamVille, dates..."
+            }
             aria-describedby={`${hintId} ${counterId}${fieldError === null ? "" : ` ${errorId}`}`}
             aria-invalid={fieldError === null ? undefined : true}
             onChange={(event) => {
@@ -882,10 +935,10 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
                 className="tml-ai-mic"
                 data-listening={listening ? "true" : "false"}
                 aria-pressed={listening}
-                aria-label={listening ? "Stop voice input" : "Speak your question"}
-                title={listening ? "Stop voice input" : "Speak your question"}
-                disabled={pending}
-                onClick={toggleListening}
+                aria-label={transcribing ? "Transcribing voice input" : listening ? "Stop recording and transcribe" : "Speak your question"}
+                title={transcribing ? "Transcribing…" : listening ? "Click to stop and transcribe" : "Speak your question"}
+                disabled={pending || transcribing}
+                onClick={() => void toggleListening()}
               >
                 <svg
                   width="15"
