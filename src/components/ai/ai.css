@@ -1068,6 +1068,47 @@
   opacity: 0.82;
 }
 
+.tml-ai-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--hair-strong);
+  background: transparent;
+  color: var(--cream-mute);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.tml-ai-mic:not(:disabled):hover {
+  color: var(--cream);
+  border-color: var(--cream-mute);
+}
+
+.tml-ai-mic:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tml-ai-mic[data-listening="true"] {
+  color: #fff;
+  background: #b91c1c;
+  border-color: #ef4444;
+  animation: tml-ai-mic-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tml-ai-mic-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
 .tml-ai-send {
   display: inline-flex;
   flex: none;
@@ -1290,7 +1331,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tml-ai-thinking__dot,
-  .tml-ai-msg {
+  .tml-ai-msg,
+  .tml-ai-mic[data-listening="true"] {
     animation: none;
   }
 
@@ -1310,7 +1352,8 @@
 }
 
 html[data-a11y-motion="reduce"] .tml-ai-thinking__dot,
-html[data-a11y-motion="reduce"] .tml-ai-msg {
+html[data-a11y-motion="reduce"] .tml-ai-msg,
+html[data-a11y-motion="reduce"] .tml-ai-mic[data-listening="true"] {
   animation: none !important;
 }
 

@@ -458,10 +458,11 @@ describe("buildSecurityHeaders", () => {
   });
 
   it("denies every powerful feature in the Permissions-Policy", () => {
-    for (const feature of ["camera", "microphone", "payment", "usb"]) {
+    for (const feature of ["camera", "payment", "usb"]) {
       expect(PERMISSIONS_POLICY).toContain(`${feature}=()`);
     }
     expect(PERMISSIONS_POLICY).toContain("geolocation=(self)");
+    expect(PERMISSIONS_POLICY).toContain("microphone=(self)");
   });
 
   it("does not echo the nonce as a separate response header", () => {

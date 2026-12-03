@@ -272,6 +272,38 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
   */
   const turnsRef = useRef<readonly Turn[]>([]);
 
+  // Speech-to-text (Web Speech API). Detected after mount to keep SSR and hydration identical.
+  interface SpeechRecognitionResultItem {
+    readonly transcript: string;
+  }
+  interface SpeechRecognitionResultEntry {
+    readonly isFinal: boolean;
+    readonly 0: SpeechRecognitionResultItem;
+  }
+  interface SpeechRecognitionEventLike {
+    readonly results: ArrayLike<SpeechRecognitionResultEntry>;
+  }
+  interface SpeechRecognitionErrorEventLike {
+    readonly error: string;
+  }
+  interface SpeechRecognitionLike {
+    lang: string;
+    interimResults: boolean;
+    continuous: boolean;
+    onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+    onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+    onend: (() => void) | null;
+    start(): void;
+    stop(): void;
+    abort(): void;
+  }
+  type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const speechPrefixRef = useRef("");
+
   const fieldId = useId();
   const headingId = useId();
   const hintId = useId();
@@ -295,10 +327,91 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
 
   // A request in flight is cancelled if the reader navigates away.
   useEffect(() => {
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    if (typeof (win.SpeechRecognition ?? win.webkitSpeechRecognition) === "function") {
+      setSpeechSupported(true);
+    }
     return () => {
       requestRef.current?.abort();
+      recognitionRef.current?.abort();
     };
   }, []);
+
+  const stopListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (recognition !== null) {
+      recognitionRef.current = null;
+      try {
+        recognition.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    setListening(false);
+  }, []);
+
+  const toggleListening = useCallback(() => {
+    if (listening) {
+      stopListening();
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (typeof Ctor !== "function") return;
+
+    try {
+      const recognition = new Ctor();
+      recognition.lang = "en-GB";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      const existing = question.trim();
+      speechPrefixRef.current = existing.length > 0 ? `${existing} ` : "";
+
+      recognition.onresult = (event) => {
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const item = event.results[i]?.[0]?.transcript;
+          if (item) parts.push(item);
+        }
+        const combined = `${speechPrefixRef.current}${parts.join(" ").trim()}`.slice(0, MAX_QUESTION_LENGTH);
+        setQuestion(combined);
+        setFieldError(null);
+      };
+
+      recognition.onerror = (event) => {
+        recognitionRef.current = null;
+        setListening(false);
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setFieldError("Microphone access was denied. Allow microphone permission in your browser settings to dictate.");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          setFieldError("Could not capture speech. Please try again or type your question.");
+        }
+      };
+
+      recognition.onend = () => {
+        recognitionRef.current = null;
+        setListening(false);
+        inputRef.current?.focus();
+      };
+
+      recognitionRef.current = recognition;
+      setFieldError(null);
+      setListening(true);
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setFieldError("Could not start voice input. Please try again or type your question.");
+    }
+  }, [listening, question, stopListening]);
 
   // Close the custom edition menu on outside click or Escape.
   useEffect(() => {
@@ -393,6 +506,7 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
       }
 
       if (existingId === undefined) nextTurnId.current += 1;
+      stopListening();
       const token = turnstileToken;
       busyRef.current = true;
       setFieldError(null);
@@ -754,6 +868,35 @@ export function AskGuide({ turnstileSiteKey }: AskGuideProps) {
                 </ul>
               ) : null}
             </div>
+            {speechSupported ? (
+              <button
+                type="button"
+                className="tml-ai-mic"
+                data-listening={listening ? "true" : "false"}
+                aria-pressed={listening}
+                aria-label={listening ? "Stop voice input" : "Speak your question"}
+                title={listening ? "Stop voice input" : "Speak your question"}
+                disabled={pending}
+                onClick={toggleListening}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+              </button>
+            ) : null}
             <button
               type="submit"
               className="tml-ai-send"
