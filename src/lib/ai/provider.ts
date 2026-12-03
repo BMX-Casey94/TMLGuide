@@ -127,7 +127,7 @@ export const MISTRAL_ENDPOINT = "https://api.eu.mistral.ai/v1/chat/completions";
  * `OPENROUTER_MODEL`, including a preview, so this default is a starting point
  * rather than a constraint.
  */
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
 export const DEFAULT_MISTRAL_MODEL = "mistral-small-latest";
 
 /** The OpenRouter attribution header value. */
@@ -551,10 +551,19 @@ export function createProvider(
 
       if (!response.ok) {
         const retryAfterSec = retryAfterFrom(response);
+        let upstreamMessage = "";
+        try {
+          const errBody: unknown = await response.json();
+          if (isRecord(errBody) && isRecord(errBody.error) && typeof errBody.error.message === "string") {
+            upstreamMessage = `: ${errBody.error.message.slice(0, 200)}`;
+          }
+        } catch {
+          // Ignore non-JSON error bodies.
+        }
         const failure: CompletionFailure = {
           ok: false,
           code: response.status === 429 ? "rate-limited" : "upstream-error",
-          detail: `${resolved.id} responded with HTTP ${response.status}`,
+          detail: `${resolved.id} responded with HTTP ${response.status}${upstreamMessage}`,
           provider: resolved.id,
           model: resolved.model,
           ...(retryAfterSec === undefined ? {} : { retryAfterSec }),

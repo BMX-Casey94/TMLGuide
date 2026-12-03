@@ -49,13 +49,13 @@ afterEach(() => {
 });
 
 describe("readProviderConfig", () => {
-  it("defaults to OpenRouter with the documented Gemini 2.5 Flash model", () => {
+  it("defaults to OpenRouter with the documented Gemini 3.1 Flash Lite model", () => {
     const config = readProviderConfig(BASE_ENV);
     expect(config.ok).toBe(true);
     if (!config.ok) return;
     expect(config.id).toBe("openrouter");
     expect(config.model).toBe(DEFAULT_OPENROUTER_MODEL);
-    expect(config.model).toBe("google/gemini-2.5-flash");
+    expect(config.model).toBe("google/gemini-3.1-flash-lite");
     expect(config.endpoint).toBe(OPENROUTER_ENDPOINT);
   });
 
